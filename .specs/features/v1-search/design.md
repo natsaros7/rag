@@ -63,7 +63,7 @@ sequenceDiagram
 | Where | What |
 |---|---|
 | `releases/compose.template.yml` | Postgres image becomes `pgvector/pgvector:1.0.0-pg19`, same Postgres major. New `embedder`: 2 CPUs, 512 MB, no published port, health check on `/health`, the image and arguments of `docs/eval/2026-12-30-model-fit.md`: `--embedding -t 2 -c 2048 -b 512 -ub 512 -np 4` |
-| `embedder-model`, in the same file | Runs once before `embedder`: downloads to a temporary name into the volume `models`, checks the SHA-256, then renames. The file is `bge-small-en-v1.5-q8_0.gguf` from `CompendiumLabs/bge-small-en-v1.5-gguf` at `d32f8c0` (MIT, 37 MB) |
+| `embedder-model`, in the same file | Runs once before `embedder`: downloads to a temporary name into the volume `models`, checks the SHA-256, then renames. Tried on 2026-12-30: `docker compose up --wait` accepts a run-once container that ended with 0, also on a second start, and fails on 1. The file is `bge-small-en-v1.5-q8_0.gguf` from `CompendiumLabs/bge-small-en-v1.5-gguf` at `d32f8c0` (MIT, 37 MB) |
 | `edge/nginx.conf` | A comment only: nginx's default limit of 1 MB leaves room for 200 KB of text, and its own 413 is an HTML page |
 | `eval/load.py` | Standard library only. Reads `documents.jsonl.gz` or the `small.json` selection, a few workers, skips documents already stored |
 
@@ -96,7 +96,6 @@ brings two versions of a JSON schema library. It also adds the OpenAI SDK, OkHtt
 
 ## Tests
 
-- **Check first, in task 2:** `docker compose up --wait` accepts a container that has finished with exit code 0. If it does not, the embedder's own start command does the download.
 - **Unit:** `Chunker` with no line breaks, only line breaks, one giant word, emoji at the cut; jqwik properties of [REQ-SRCH-06].
 - **Integration:** the pgvector image through Testcontainers, declared as a substitute for `postgres`; a stub embedder on the JDK's `HttpServer` with fixed vectors, which can refuse, hang or be down.
 - **Stack:** the smoke test uses the real embedder, because it is small (37 MB, about 110 MB of memory).
