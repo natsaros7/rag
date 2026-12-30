@@ -115,8 +115,8 @@ flowchart LR
 | Component | From | Owns | Talks to |
 |---|---|---|---|
 | `edge` | v1 | nginx config only. Public paths, no response buffering on the answer stream, body size limit. `/internal/*` and `/actuator/*` are closed | Services |
-| `ask-service` | v1 | The `rag` database: chunks, vectors, full-text index, and later the audit log and answer cache. Retrieval, prompt, answer checks | embedder, model server; consumes `document-events` from v3 |
-| `ingest-service` | v3 | The `documents` database: originals, clean text, version, processing state. Personal-data removal (v4), chunking, embedding | embedder; publishes `document-events` through a transactional outbox |
+| `ask-service` | v1 | The `ask_service` database: chunks, vectors, full-text index, and later the audit log and answer cache. Retrieval, prompt, answer checks | embedder, model server; consumes `document-events` from v3 |
+| `ingest-service` | v3 | The `ingest_service` database: originals, clean text, version, processing state. Personal-data removal (v4), chunking, embedding | embedder; publishes `document-events` through a transactional outbox |
 | `contracts` | v3 | Protobuf `DocumentIndexed` and `DocumentRemoved`, topic names | Nothing |
 | `embedder` | v1 | llama.cpp server with the embedding model | Nothing |
 | `model` | v1 | llama.cpp server with the answer model | Nothing |
@@ -292,7 +292,7 @@ questions waiting behind bulk loads there, a second embedder for ingestion is th
 
 **v4, personal data.** Email addresses, phone numbers, IBANs and card numbers are found by pattern and checksum in ingest-service and
 replaced by typed placeholders before chunking. Fake values are planted at known places, which gives an exact catch rate.
-Names are not detected: that needs another model, and the README lists it as a known gap. Originals stay in the `documents`
+Names are not detected: that needs another model, and the README lists it as a known gap. Originals stay in the `ingest_service`
 database, which ask-service has no credentials for.
 
 **v4, audit.** Two rows per question. The first is written before anything is sent: who, groups, question (with the same personal-data
