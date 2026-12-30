@@ -1,6 +1,6 @@
 # RAG POC: design
 
-Date: 2026-12-30 · Status: draft for approval · Owner: Nikos Atsaros
+Date: 2026-12-30 · Status: approved by Nikos, 2026-12-30 · Owner: Nikos Atsaros
 
 ## 1. Intent
 
@@ -413,7 +413,7 @@ rag/
 - The first v1 task is a measurement, not a feature: both answer models at the §5.6 limits, their memory, reading and writing
   speed, and first-word time with five passages. If neither meets the 5-second target, passage count and size come down before the target does.
 
-## 12. Calls made in this design (Nikos to confirm)
+## 12. Calls made in this design (confirmed with the approval)
 
 1. Published numbers come from the CPU-only model in a container. The GPU path is a switch for demos.
 2. The documents are a 10,000-document slice of EnterpriseRAG-Bench, republished as a release file in this repo.
