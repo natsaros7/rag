@@ -68,6 +68,11 @@ class ArchitectureTest {
             .matching("org.poc.rag.ask.(*)..").should().beFreeOfCycles());
 
     @Test
+    void should_failOnNoMatch_when_ruleHasNoOverride() {
+        assertThatThrownBy(() -> matchesNothing().check(CODE)).isInstanceOf(AssertionError.class);
+    }
+
+    @Test
     void should_failOnNoMatch_when_packageHasClasses() {
         assertThatThrownBy(() -> fromFirstClassIn(BASE, matchesNothing()).check(CODE)).isInstanceOf(AssertionError.class);
     }

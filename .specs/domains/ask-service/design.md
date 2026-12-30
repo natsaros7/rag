@@ -22,4 +22,4 @@ Database `ask_service`, without tables or migrations.
 
 ## Config / ports
 
-Datasource from the environment (`releases/compose.template.yml:23-28`). Port in [`system/architecture.md`](../../system/architecture.md). Limits: `releases/compose.template.yml:29-30`.
+Datasource from the environment (`releases/compose.template.yml:25-27`). Port in [`system/architecture.md`](../../system/architecture.md). Limits: `releases/compose.template.yml:29-30`.

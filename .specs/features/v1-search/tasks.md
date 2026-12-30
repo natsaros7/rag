@@ -15,7 +15,7 @@ Deploy impact: the stack gets a new container and a model file to download; the 
 - [ ] 3 **Domain.** Ids, question, document, `Chunker` with property tests. Gate: S1, G1 · after: none — [REQ-SRCH-04] [REQ-SRCH-06]
 - [ ] 4 **Passage index.** Schema, `PassageIndex` adapter, replace, remove and search with their integration tests. Critical: migration. Gate: S1, G1 · after: 2, 3 — [REQ-SRCH-02] [REQ-SRCH-08]
 - [ ] 5 **Embedder client.** `Embedder` adapter with timeouts, error mapping, its settings and the stub server for tests. Critical: settings. Gate: S1, G1 · after: 1, 3 — [REQ-SRCH-07] [REQ-SRCH-09]
-- [ ] 6 **Document API.** `StoreDocument`, PUT, GET, DELETE, validation, halving, no connection held while embedding. Critical: web layer. Gate: S1, G1 · after: 4, 5 — [REQ-SRCH-01] [REQ-SRCH-03] [REQ-SRCH-04] [REQ-SRCH-05] [REQ-SRCH-07] [REQ-SRCH-10]
+- [ ] 6 **Document API.** `StoreDocument`, PUT, GET, DELETE, validation, halving, no connection held while embedding, the 50 s limit. Critical: web layer. Gate: S1, G1 · after: 4, 5 — [REQ-SRCH-01] [REQ-SRCH-03] [REQ-SRCH-04] [REQ-SRCH-05] [REQ-SRCH-07] [REQ-SRCH-09] [REQ-SRCH-10]
 - [ ] 7 **Search API, metrics, logs.** `SearchPassages`, the endpoint, the timers and the log check. Critical: web layer. Gate: S1, G1 · after: 6 — [REQ-SRCH-08] [REQ-SRCH-09] [REQ-SRCH-14]
 - [ ] 8 **Loader.** `eval/load.py` with tests. Critical: `eval/`. Gate: S1, E1 · after: 6 — [REQ-SRCH-13]
 - [ ] 9 **Edge and smoke test.** By hand: G3 runs `scripts/smoke.sh`. The search round trip and the text the embedder refuses. Gate: S1, G1, G3 · after: 7 — [REQ-SRCH-04] [REQ-SRCH-07] [REQ-SRCH-12]
