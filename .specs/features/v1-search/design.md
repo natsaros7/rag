@@ -18,13 +18,13 @@ Base package `org.poc.rag.ask`.
 | `domain/Chunk`, `domain/Chunker` | Pure function from text to chunks, and `Chunk.halves()`, which keeps the same promises [REQ-SRCH-06] [REQ-SRCH-07] |
 | `domain/Passage` | Record: document id, title, source, position, text, similarity |
 | `application/StoreDocument` | Chunk, embed in batches of 16, then replace in one transaction. On `TextTooLongException` it tries the batch one by one and halves only what is refused; positions are numbered after that. The whole PUT has 50 s, below the edge's 60 s [REQ-SRCH-01] [REQ-SRCH-07] [REQ-SRCH-10] |
-| `application/SearchPassages` | Embed the question, then search. `TextTooLongException` becomes 400. Used again by `v1-answer` [REQ-SRCH-08] |
+| `application/SearchPassages` | Embed the question, then search. Used again by `v1-answer` [REQ-SRCH-08] |
 | `application/port/out/Embedder` | `List<float[]> embed(List<String>)`. Throws `TextTooLongException` or `EmbedderUnavailableException` |
 | `application/port/out/PassageIndex` | `long replace(Document, List<EmbeddedChunk>)`, `find`, `remove`, `search(float[], int)` |
 | `adapter/out/embedder/` | Client for `POST /v1/embeddings`. Connect 1 s; read 5 s for a question, 30 s for a batch. A 400 whose message holds "too large to process" becomes `TextTooLongException`, any other failure, an unknown host included, `EmbedderUnavailableException` [REQ-SRCH-07] [REQ-SRCH-09] |
 | `adapter/out/postgres/` | `JdbcClient`; the only package that names the tables. `replace` upserts the document row first, so its row lock orders two writers, then deletes and inserts chunks [REQ-SRCH-02] |
-| `adapter/in/web/` | Controllers and ProblemDetail mapping. The PUT record has a `groups` component that must be absent. Other unknown fields are ignored, as Spring Boot does by default, which the answers of the model servers need too [REQ-SRCH-05] |
-| `config/` | `@ConfigurationProperties`: base URL, timeouts and the 50 s limit of a PUT, all short in tests. Tests set values with `@DynamicPropertySource`, because `src/test/resources` is guarded |
+| `adapter/in/web/` | Controllers and ProblemDetail mapping; a question the embedder refuses for length is 400. The PUT record has a `groups` component; any value but null is 400, and null means no groups. Other unknown fields are ignored, as Spring Boot does by default, which the answers of the model servers need too [REQ-SRCH-05] |
+| `config/` | `@ConfigurationProperties`: base URL, timeouts and the 50 s limit of a PUT, all short in tests. Tests set values with `@DynamicPropertySource`, next to the test that needs them |
 | Metrics | Timers `rag.embed` and `rag.db`, which Prometheus shows as `rag_embed_seconds` and `rag_db_seconds`, tagged `operation=search` or `store` [REQ-SRCH-14] |
 
 Schema, `V1__documents.sql`:
