@@ -1,6 +1,6 @@
 # RAG POC: design
 
-Date: 2026-12-30 · Status: approved by Nikos, 2026-12-30 · Owner: Nikos Atsaros
+Date: 2026-12-30 · Status: approved by Nikos, 2026-12-30 · Amended 2026-12-30 with the first measurements ([model fit](../../eval/2026-12-30-model-fit.md)): §5.3, §5.4, §5.6, §6.1, §7, §8, §11, §13 · Owner: Nikos Atsaros
 
 ## 1. Intent
 
@@ -137,7 +137,7 @@ sequenceDiagram
     E-->>A: vector
     A->>D: cached answer for these groups, sources unchanged? (v5)
     A->>D: vector + keyword search, filtered by groups
-    D-->>A: best 5 passages
+    D-->>A: best passages that fit the prompt budget
     alt nothing relevant enough
         A-->>U: "not in the documents"
     else passages found
@@ -161,7 +161,7 @@ sequenceDiagram
 flowchart LR
     s([Source]):::ext -.->|"a. send"| o[("original<br/>restricted store")]
     o -.->|"b. remove personal data (v4)"| c[("clean text<br/>+ access groups")]
-    c -.->|"c. chunk"| ch["chunks<br/>about 400 tokens"]
+    c -.->|"c. chunk"| ch["chunks<br/>200 to 400 tokens"]
     ch -.->|"d. embed"| v["vectors<br/>384 numbers each"]
     v -.->|"e. DocumentIndexed<br/>(id, version, chunks)"| k{{Kafka}}
     k -.->|"f. newer version?<br/>swap in one transaction"| i[("index")]
@@ -182,15 +182,17 @@ flowchart LR
 
 - **`Question`:** 3 to 1,000 characters after trimming. **`DocumentId`**, **`DocumentVersion`** and **`AccessGroups`**
   (never empty) validate at construction.
-- **Chunk:** about 400 tokens with 50 tokens of overlap, cut at paragraph or sentence ends, and prefixed with the document title.
-  The embedding model reads at most 512 tokens, so a longer chunk would be cut off without an error.
+- **Chunk:** 200 to 400 tokens, cut at paragraph or sentence ends, and prefixed with the document title.
+  Stage 1 picks the size on the tuning half of the question set. The embedding model reads at most 512 tokens, so a longer chunk would be cut off without an error.
+- **Prompt budget:** rules, passages and question together stay within about 1,000 tokens, because reading them is most of the wait for the first
+  word. Smaller chunks mean more of them fit. Which mix finds the right document most often is measured, not assumed.
 - **Relevance floor:** when the best passage is below it, the answer is "not in the documents" and the model is not called.
   It always compares the raw vector similarity, also after v2, because a fused rank says nothing about how relevant a passage is.
 - **Citations:** the prompt numbers the passages. After generation, a citation that matches no passage sent is dropped. An answer
   left with no valid citation is marked `grounded: false`, because a streamed answer cannot be taken back.
 - **Passages are data.** Text inside a document that looks like an instruction is delimited in the prompt. The real protection is
   structural: the model has no tools and only sees passages the asker may already read.
-- **Queueing:** the model server has a fixed number of slots. `ask-service` keeps a short bounded queue in front of it and answers
+- **Queueing:** the model server answers one question at a time, because two at once nearly doubled the wait for 9% more answers. `ask-service` keeps a short bounded queue in front of it and answers
   503 with `Retry-After` when it is full. Waiting without a limit would only move the failure to a timeout.
 
 ### 5.5 API
@@ -210,7 +212,7 @@ From v4 every path needs a signed token. Document paths need the `publisher` rol
 | Role | Choice | Licence | File | Why |
 |---|---|---|---|---|
 | Answers | Qwen3.5-2B, 4-bit, thinking off | Apache 2.0 | 1.28 GB | Small enough for the shared Mac and for CPU speed |
-| Challenger | Granite 4.2 3B, 4-bit, thinking off | Apache 2.0 | 2.24 GB | Compared once on the question set in v1. It replaces Qwen only if its answers are clearly better and it meets the first-word target |
+| Tried and dropped | Granite 4.2 3B, 4-bit, thinking off | Apache 2.0 | 2.24 GB | Ran out of the 3 GB limit, and read at less than half of Qwen's speed |
 | Embeddings | bge-small-en-v1.5, 384 dimensions | MIT | 37 MB (8-bit) | English only, fast on CPU, about 1.5 KB per vector |
 
 A script downloads model files at a pinned revision and checks their SHA-256. They are never committed or baked into an image.
@@ -218,24 +220,24 @@ A script downloads model files at a pinned revision and checks their SHA-256. Th
 **Documents and questions:** a slice of [EnterpriseRAG-Bench](https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench)
 (MIT), a synthetic company with 500 questions, reference documents, and questions whose answer is missing on purpose. The full
 set has 512,000 documents, too many to embed on a laptop. The questions refer to 722 documents. The slice holds
-those, less the 60 withheld on purpose (§8), plus a fixed random sample up to 10,000. It is published once as a release file with the dataset's licence, citation and its
+those, less the 60 withheld on purpose and one with an ambiguous id (§8), plus a fixed random sample up to 10,000. It is published once as a release file with the dataset's licence, citation and its
 "never train on this" marker, so a visitor does not download 1.4 GB. Fewer distracting documents make retrieval easier, so
 **scores here must not be compared with the public leaderboard**, and the README says so.
 
 | Container | Memory limit | CPU limit | From |
 |---|---|---|---|
-| model | 3 GB | 4 | v1 |
+| model | 3 GB | 6 | v1 |
 | embedder | 512 MB | 2 | v1 |
 | postgres | 1 GB | 1 | v1 |
 | ask-service | 512 MB | 1 | v1 |
 | edge | 64 MB | 0.5 | v1 |
 | ingest-service | 512 MB | 0.5 | v3 |
 | kafka | 1 GB | 0.5 | v3 |
-| **Total** | **5.1 GB at v1, 6.6 GB at v3** | **8.5 at v1, 9.5 at v3** | |
+| **Total** | **5.1 GB at v1, 6.6 GB at v3** | **10.5 at v1, 11.5 at v3** | |
 
-Observability adds about 1.1 GB. The model limit assumes two slots of 4,096 tokens; the first v1 task measures it before
-anything is built on top. CPU limits stay the same in every stage. With observability and
-k6 they add up to more than the VM's 10 CPUs, so the shortener's rule applies: a run where the VM has under 15% idle CPU is invalid.
+Observability adds about 1.1 GB. The model limit covers one slot of 4,096 tokens.
+CPU limits stay the same in every stage. They add up to more than the VM's 10 CPUs, because search runs leave the model idle and ask runs leave
+almost everything else idle. So the shortener's rule applies: a run where the VM has under 15% idle CPU is invalid.
 
 ### 5.7 Inside each service
 
@@ -318,12 +320,12 @@ good enough, and Redis would add a store without a visible gain.
 | What | Target | Note |
 |---|---|---|
 | Search, p95 | under 100 ms | `/api/search`, includes embedding the question |
-| First word of the answer, p90 | under 5 s | CPU only. The scenario's "a couple of seconds" needs a GPU, which the paper stage covers |
+| First word of the answer, p90 | under 5 s | CPU only, one question at a time, queue wait not included; a separate metric reports it. The scenario's "a couple of seconds" needs a GPU, which the paper stage covers |
 | Error or rejected rate | under 1% | below the knee |
 
-These are targets, not results. No throughput is promised here, because nothing has been measured. The expectation is that the model
-is the limit by a wide margin, and that reading the passages takes most of the time to the first word. So passage count and size are
-the main levers.
+These are targets, not results. The first measurements, on a busy Mac, gave 3.4 to 6.0 s to
+the first word and 8 to 12 answers per minute with this setup. The model is the limit by a wide margin, and reading the passages takes most
+of the wait, so prompt size is the main lever.
 
 - **Search profile:** the shortener's k6 suite (load, stress, breakpoint, spike, and soak at milestones) against `/api/search`.
 - **Ask profile:** fixed question rates in steps of 5 minutes until a target breaks. These runs handle few questions, so every
@@ -338,15 +340,16 @@ Every stage records what broke first and why, and the next stage starts from tha
 
 | Measure | How | When |
 |---|---|---|
-| recall@5, recall@50, MRR | Reference documents in the results, per category, over the 410 questions that have them in the slice | Every milestone, full slice |
-| Refusal | 80 questions with no answer in the slice, against wrong refusals on the 410 | Every milestone |
+| recall@5, recall@50, MRR | Reference documents in the results, per category, over the 409 questions that have them in the slice | Every milestone, full slice |
+| Refusal | 80 questions with no answer in the slice, against wrong refusals on the 409 | Every milestone |
 | Citations | Share of cited documents that are reference documents | Every milestone |
 | Forbidden passages | Questions asked by people who may not read the source; must be 0 | From v4, every build |
 | Answer correctness | 50 fixed answers graded against the dataset's list of expected facts | Every milestone |
 
-- **Where 410 and 80 come from.** Of the 500 questions, 20 have no answer by design and 10 are broad questions without a reference document,
+- **Where 409 and 80 come from.** Of the 500 questions, 20 have no answer by design and 10 are broad questions without a reference document,
   which are left out of these measures. 20 unanswerable questions are too few to tune on, so 60 single-document questions become unanswerable by
-  withholding their document. A near-duplicate may still hold an answer; the script lists those for a check by hand.
+  withholding their document. A near-duplicate could still hold an answer. The script looks for them and found none. One more question is
+  left out, because the dataset gives its document's id to two different documents.
 - The questions are split once, half for tuning and half held out. The README reports the held-out half.
 - **Settings are frozen after v1:** relevance floor, prompt, chunk size and passage count. A later stage that must change one re-scores the
   earlier trains with it, so the difference between two stages is only the stage.
@@ -410,8 +413,8 @@ rag/
 
 - Specter 0.18.0 is installed after the repo is scaffolded from the shared skeleton. Each stage is one feature spec, approved before its code.
 - The limit is 10 USD of factory cost per story.
-- The first v1 task is a measurement, not a feature: both answer models at the §5.6 limits, their memory, reading and writing
-  speed, and first-word time with five passages. If neither meets the 5-second target, passage count and size come down before the target does.
+- The model measurement came first and is done. It set the CPU limit, the single slot and the prompt budget above.
+- Loading all 10,000 documents takes about 40 minutes of embedding, so the load and question-set runs reuse one loaded database volume.
 
 ## 12. Calls made in this design (confirmed with the approval)
 
@@ -424,7 +427,7 @@ rag/
 
 ## 13. Left to the builder
 
-- HNSW parameters, database pool sizes, model slot count (starting at 2) and queue length (starting at 8).
+- HNSW parameters, database pool sizes and queue length (starting at 8).
 - Prompt wording, and the exact sentence and paragraph splitter.
 - Kafka partitions (starting at 3, keyed by document id), retry times and outbox polling interval.
 - The tool behind the stub model server.
