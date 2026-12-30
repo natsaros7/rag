@@ -1,2 +1,83 @@
 # rag
-Retrieval-augmented generation grown in measured stages, on a local model
+
+A system-design lab: an assistant that answers questions from a company's documents and cites its sources. Everything runs on one machine,
+including the language model. Each stage is a release train with a load-test and a question-set result next to it, and records what broke first and why.
+It follows [url-shortener](https://github.com/natsaros7/url-shortener), the first system in the series.
+
+**Status:** the skeleton. The service starts and reports health, and has no use case yet.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    client([client]) -->|":8082"| edge["edge (nginx)"]
+    edge --> ask["ask-service<br/>(Spring Boot)"]
+    ask --> pg[("Postgres")]
+    subgraph obs["profile: observability"]
+        prom[Prometheus] --> graf[Grafana]
+        pgexp["postgres-exporter"]
+        cadv[cAdvisor]
+    end
+    prom -.->|scrapes| ask
+    prom -.->|scrapes| pgexp
+    pgexp -.-> pg
+    prom -.->|"container CPU, memory"| cadv
+    k6["k6 (load suite)"] -.->|remote write| prom
+```
+
+`/internal` and `/actuator` are closed at the edge. Every port is bound to `127.0.0.1`.
+
+## Stages
+
+| Stage | Theme | Result |
+|---|---|---|
+| v1 | Vector search, with a local model | planned |
+| v2 | Keyword plus vector search | planned |
+| v3 | Event-driven ingestion, over Kafka | planned |
+| v4 | Access rules and personal data | planned |
+| v5 | Answer cache | planned |
+
+## Documents
+
+10,000 documents and 500 questions from EnterpriseRAG-Bench (MIT), published as [Document slice 1](https://github.com/natsaros7/rag/releases/tag/rag-slice-1)
+and built by [`eval/build_slice.py`](eval/build_slice.py). Scores on this slice must not be compared with the benchmark's leaderboard.
+
+## Run it
+
+Needs Docker. `local` builds the service from the working tree.
+
+```bash
+scripts/stack-up.sh local
+scripts/smoke.sh
+scripts/stack-down.sh        # volumes are kept
+```
+
+With `COMPOSE_PROFILES=observability` set, `stack-up.sh` also starts Grafana on http://localhost:3002. Ports are in [`project.env`](project.env).
+
+## Build and test
+
+Java 25 comes from [`.sdkmanrc`](.sdkmanrc) (`sdk env install`). Docker must be running for the Testcontainers tests.
+
+```bash
+TZ=UTC ./mvnw -B -ntp clean verify
+```
+
+## Project structure
+
+```
+project.env              name, ports and load limit of this repo
+services/ask-service/   the service: Spring Boot, Dockerfile
+edge/                    nginx config
+releases/                compose template, one folder per train, results
+observability/           Prometheus and Grafana provisioning
+load/                    k6: lib.js is the harness, main.js the traffic
+scripts/                 stack, smoke, load and release scripts
+docs/adr/                architecture decisions
+docs/load/               load journal and its validity rules
+docs/eval/               model measurements
+eval/                    builds the document set and its questions
+```
+
+## License
+
+[MIT](LICENSE)

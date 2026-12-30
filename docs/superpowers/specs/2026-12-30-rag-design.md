@@ -115,8 +115,8 @@ flowchart LR
 | Component | From | Owns | Talks to |
 |---|---|---|---|
 | `edge` | v1 | nginx config only. Public paths, no response buffering on the answer stream, body size limit. `/internal/*` and `/actuator/*` are closed | Services |
-| `ask-service` | v1 | The `rag` database: chunks, vectors, full-text index, and later the audit log and answer cache. Retrieval, prompt, answer checks | embedder, model server; consumes `document-events` from v3 |
-| `ingest-service` | v3 | The `documents` database: originals, clean text, version, processing state. Personal-data removal (v4), chunking, embedding | embedder; publishes `document-events` through a transactional outbox |
+| `ask-service` | v1 | The `ask_service` database: chunks, vectors, full-text index, and later the audit log and answer cache. Retrieval, prompt, answer checks | embedder, model server; consumes `document-events` from v3 |
+| `ingest-service` | v3 | The `ingest_service` database: originals, clean text, version, processing state. Personal-data removal (v4), chunking, embedding | embedder; publishes `document-events` through a transactional outbox |
 | `contracts` | v3 | Protobuf `DocumentIndexed` and `DocumentRemoved`, topic names | Nothing |
 | `embedder` | v1 | llama.cpp server with the embedding model | Nothing |
 | `model` | v1 | llama.cpp server with the answer model | Nothing |

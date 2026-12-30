@@ -1,0 +1,11 @@
+{
+  "include-component-in-tag": true,
+  "tag-separator": "-",
+  "packages": {
+    "services/ask-service": {
+      "release-type": "maven",
+      "component": "ask-service",
+      "skip-snapshot": true
+    }
+  }
+}
