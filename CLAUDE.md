@@ -11,5 +11,5 @@ An assistant that answers from a company's documents and cites its sources, grow
 ## Document slice
 
 ```bash
-uv run --no-project eval/build_slice.py DOCUMENTS.parquet QUESTIONS.parquet data/slice    # checks both files' SHA-256 first
+uv run --no-project eval/build_slice.py DOCUMENTS.parquet QUESTIONS.parquet data/slice    # the script's header says where to get the files
 ```
