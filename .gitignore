@@ -1,0 +1,4 @@
+/models/*.gguf
+/data/
+.DS_Store
+__pycache__/
