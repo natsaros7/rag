@@ -1,0 +1,22 @@
+# v1-search Stage v1, part 1: documents in, passages out — Tasks
+
+## ▶ Resume here
+
+- **Goal:** store documents and find passages by meaning, through the edge, with the real embedding model.
+- **Before task 1:** the skeleton and the Specter setup are on main, and the maintainer has approved this spec with Q1.
+- **Gates:** S1, E1, G1, G3 of `.specs/steering/spec-rules.md` §7.
+
+Deploy impact: the stack gets a new container and a model file to download; the Postgres image changes.
+
+- [ ] 1 **Rules and records.** By hand, outside the factory (guarded paths): ADR 0005 after Q1, the design's §5.4 and §5.7, and the ArchUnit rule that only `adapter/out/postgres` uses JDBC. Gate: S1, G1 · after: none — [REQ-SRCH-02] [REQ-SRCH-09]
+- [ ] 2 **Models and compose.** `models/manifest.txt`, `scripts/models.sh`, the embedder container, the pgvector image, the CI cache. Gate: S1, G3 · after: 1 — [REQ-SRCH-11]
+- [ ] 3 **Domain.** Ids, question, document, `Chunker` with property tests; all layer rules switched on. Gate: S1, G1 · after: 1 — [REQ-SRCH-04] [REQ-SRCH-06]
+- [ ] 4 **Passage index.** Schema, `PassageIndex` adapter, replace, remove and search with their integration tests. Gate: S1, G1 · after: 2, 3 — [REQ-SRCH-02] [REQ-SRCH-08]
+- [ ] 5 **Embedder client.** `Embedder` adapter with timeouts, error mapping and the stub server for tests. Gate: S1, G1 · after: 3 — [REQ-SRCH-07] [REQ-SRCH-09]
+- [ ] 6 **Document API.** `StoreDocument`, PUT, GET, DELETE, validation, halving, no connection held while embedding. Gate: S1, G1 · after: 4, 5 — [REQ-SRCH-01] [REQ-SRCH-03] [REQ-SRCH-04] [REQ-SRCH-05] [REQ-SRCH-07] [REQ-SRCH-10]
+- [ ] 7 **Search API, metrics, logs.** `SearchPassages`, the endpoint, the timers and the log check. Gate: S1, G1 · after: 6 — [REQ-SRCH-08] [REQ-SRCH-09] [REQ-SRCH-14]
+- [ ] 8 **Loader.** `eval/load.py` with tests. Gate: S1, E1 · after: 6 — [REQ-SRCH-13]
+- [ ] 9 **Edge and smoke test.** Body limit and the search round trip. Gate: S1, G1, G3 · after: 7 — [REQ-SRCH-04] [REQ-SRCH-12]
+- [ ] 10 **Gate green.** `python3 .specs/kit/scripts/gates.py` on the integration branch · after: 8, 9 — [REQ-SRCH-12]
+- [ ] 11 **Spec and README sync.** Domain specs, architecture, README · after: 10 — [REQ-SRCH-01] [REQ-SRCH-08]
+- [ ] 12 **Story PR.** The `### Behaviour`, `### Where to look`, `### Gates` and `### Review` blocks and the `Deploy impact:` line · after: 11 — [REQ-SRCH-01] [REQ-SRCH-13]
