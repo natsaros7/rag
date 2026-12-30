@@ -3,8 +3,8 @@
 Risk: medium. A slot that is not given back stops all answers without an error, so the queue and the disconnect handling get the deep review.
 Decided in `docs/adr/0003-local-model-in-a-cpu-container.md`.
 
-- **Touches:** `services/ask-service/` `edge/nginx.conf` `releases/compose.template.yml` `scripts/` `stub-model/` `models/manifest.txt`
-  `observability/` `.github/workflows/ci.yml`
+- **Touches:** `services/ask-service/` `edge/nginx.conf` `releases/compose.template.yml` `scripts/smoke.sh` `scripts/stack-up.sh` `scripts/cut-train.sh`
+  `stub-model/` `.github/workflows/ci.yml` `CLAUDE.md` `.specs/steering/spec-rules.md` `docs/superpowers/specs/2026-12-30-rag-design.md`
 
 ## Approach
 
@@ -15,15 +15,17 @@ Decided in `docs/adr/0003-local-model-in-a-cpu-container.md`.
 | `domain/Prompt` | Pure function from question and passages to the rules, the numbered passages that fit, and the question. Replaces the delimiter inside passages [REQ-ANS-03] [REQ-ANS-08] |
 | `domain/Citations` | Reads `[n]` from the finished answer and keeps the valid ones [REQ-ANS-04] |
 | `application/AskQuestion` | Search, floor, slot, model, citations. Reports to an `AnswerListener` with `sources`, `token`, `done`, `failed` [REQ-ANS-01] [REQ-ANS-02] |
-| `application/ModelSlot` | A fair semaphore with one permit and a count of waiting callers, both from configuration [REQ-ANS-05] |
+| `application/ModelSlot` | One permit and a first-in, first-out queue of at most three. `tryEnter` never blocks and says at once whether the queue is full; the ticket it gives is then awaited once, not in a polling loop, which would send a waiting question to the back [REQ-ANS-05] |
 | `application/port/out/AnswerModel` | Starts one answer and hands out its tokens one by one; closing it closes the connection. Throws `ModelUnavailableException` |
-| `adapter/out/model/` | `POST /v1/chat/completions` with `stream: true`, `temperature: 0`, 150 tokens at most and thinking off. Connect 1 s, at most 60 s without data |
-| `adapter/in/web/AskController` | `SseEmitter` on a virtual thread. A failed write or a closed connection interrupts the work [REQ-ANS-06] |
-| `config/` | `ask.relevance-floor` 0.6, `ask.context-chars` 2,400, `ask.queue` 3, model base URL |
+| `adapter/out/model/` | `POST /v1/chat/completions` with `stream: true`, `temperature: 0`, 150 tokens at most and `enable_thinking: false`. Connect 1 s. The 60 s limit is a socket read timeout, so it also covers silence after the 200; the JDK HTTP client's request timeout does not |
+| `adapter/in/web/AskController` | Runs search and `tryEnter` before it returns the `SseEmitter`, because after that the status is fixed. The emitter has no timeout of its own: Tomcat's default would cut the stream at 30 s. A failed write or a closed connection interrupts the work [REQ-ANS-06] |
+| `config/` | `ask.relevance-floor` 0.6, `ask.context-chars` 2,400, `ask.queue` 3, `model.base-url` (`MODEL_BASE_URL`) |
 
-The order matters: search first, then the slot, then the model's 200, and only then the `sources` event. Until that point every failure is still a
-plain 503. A comment line is sent every 5 s while a client waits, because without a write a closed connection is not noticed.
-That comment is the first write, so a question that has to wait is committed to 200 and a later failure becomes an `error` event.
+The order matters: search, then a place in the queue. A question that gets the slot at once also waits for the model's 200 before the response starts,
+so its failures are still a plain 503. A question that has to wait is committed to status 200 when its waiting starts.
+
+A separate timer sends a comment line every 5 s until the first word. Without a write, a client that left is not noticed, neither while waiting nor
+while the model reads the prompt. The model server finishes reading a prompt even when nobody listens, so the next question can still wait a few seconds more.
 
 ```mermaid
 stateDiagram-v2
@@ -50,11 +52,11 @@ stateDiagram-v2
 
 | Where | What |
 |---|---|
-| `releases/compose.template.yml` | `model` (profile `model`): the llama.cpp image by digest, 4 CPUs, 3 GB, `-np 1 -c 4096 --cache-ram 0`. `stub-model` (profile `stub`): nginx with the network alias `model`. ask-service does not depend on either to start |
+| `releases/compose.template.yml` | `model` (profile `model`): the llama.cpp image by digest, 4 CPUs, 3 GB, `-np 1 -c 4096 --cache-ram 0`, with a one-time download container like the embedder's. The file is Qwen3.5-2B Q4_K_M from `unsloth/Qwen3.5-2B-GGUF` at `f6d5376` (Apache 2.0, 1.28 GB). `stub-model` (profile `stub`): nginx with the network alias `model`. ask-service does not depend on either to start |
 | `stub-model/nginx.conf` | Answers the chat path with a fixed event stream, sent slowly with `limit_rate` |
-| `models/manifest.txt` | Adds Qwen3.5-2B Q4_K_M from `unsloth/Qwen3.5-2B-GGUF` at `f6d5376` (Apache 2.0, 1.28 GB) |
+| `scripts/stack-up.sh`, `scripts/cut-train.sh` | Refuse `model` together with `stub`; `train.env` gets `COMPOSE_PROFILES=model`, and `stub-model/` is not part of a train |
 | `edge/nginx.conf` | A location for `/api/ask`: `proxy_buffering off`, `proxy_read_timeout 75s` |
-| `CLAUDE.md`, `ci.yml`, spec-rules §7 | The gate rows set the profile `stub` |
+| `CLAUDE.md`, `ci.yml`, spec-rules §7 | The stack rows and the CI `stack` job set `stub`, the observability row `observability,stub`; the CI `train` job keeps the train's own `model` |
 
 ## Trade-offs
 
@@ -77,7 +79,7 @@ The cache of v5 goes in front of `ModelSlot`. The fitness function is `ModelSlot
 ## Tests
 
 - **Unit:** a passage of exactly the budget; the floor itself; a citation split over tokens; numbers in the text that are not citations, such as `[2024]`.
-- **Slot:** jqwik over random orders of finish, failure and leaving; the permit always comes back and nobody overtakes.
+- **Slot:** jqwik over random orders of finish, failure and leaving; the permit always comes back and nobody overtakes. Leaving the queue by interrupt gives the place back.
 - **Integration:** the stub server of `v1-search`, extended to stream, stall, break off and refuse.
 - **By hand:** three questions of the small slice on the real model, one of them without an answer.
 

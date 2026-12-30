@@ -19,7 +19,7 @@ chunks. The design is `docs/superpowers/specs/2026-12-30-rag-design.md` (§4.1).
 ## Decision
 
 - One database per service. A chunk row holds its text and its vector, and is deleted with its document.
-- An HNSW index with cosine distance. `hnsw.ef_search` is set above the largest result size, because the default would cut results short.
+- An HNSW index with cosine distance. The scan mode is set to strict order on every connection, so results come back in true order and a large result is filled.
 - Only the database adapter names these tables.
 
 ## Consequences

@@ -10,7 +10,7 @@ Testcontainers, ArchUnit, jqwik (`services/ask-service/pom.xml`). Image: multi-s
 ## Behaviour
 
 An empty service. The layers `domain/`, `application/`, `adapter/`, `config/` are described in the design spec (`docs/superpowers/specs/2026-12-30-rag-design.md:241-248`) and enforced by
-`services/ask-service/src/test/java/org/poc/rag/ask/ArchitectureTest.java`. Its layer rules are ignored until the first domain class; a test then fails until all are switched on.
+`services/ask-service/src/test/java/org/poc/rag/ask/ArchitectureTest.java`. A layer's rule applies from the first class in it.
 
 ## Public interface
 

@@ -9,7 +9,7 @@ What agents may do here without a human, and on what evidence. Editing this file
 | Steering | [spec rules](spec-rules.md), [code standards](code-standards.md) | start |
 | Decisions | [decisions](decisions.md), ADRs in [docs/adr](../../docs/adr/) | before a design |
 | Design, all stages | [design spec](../../docs/superpowers/specs/2026-12-30-rag-design.md) | before a stage spec |
-| Architecture tests | [ArchitectureTest](../../services/ask-service/src/test/java/org/poc/rag/ask/ArchitectureTest.java) | before a design |
+| Architecture tests | [ArchitectureTest](../../services/ask-service/src/test/java/org/poc/rag/ask/ArchitectureTest.java), [its settings](../../services/ask-service/src/test/resources/) | before a design |
 | Model measurements | [docs/eval](../../docs/eval/) | before a stage spec |
 | Measured results | [releases README](../../releases/README.md), [load journal](../../docs/load/README.md) | before a stage spec or a load run |
 | Memory | [lessons](lessons.md) | start |
@@ -20,7 +20,7 @@ What agents may do here without a human, and on what evidence. Editing this file
 |---|---|---|---|
 | routine | `docs/*` `README.md` | standard | none |
 | domain | `services/*` `load/*` `observability/*` | standard | spot |
-| critical | `eval/*` `services/*/src/main/resources/*` `services/*/src/main/java/*/adapter/in/*` `services/*/src/main/java/*/config/*` `services/*/src/test/java/*/ArchitectureTest.java` `services/*/src/test/resources/archunit.properties` `services/*/Dockerfile` `services/*/pom.xml` `pom.xml` `edge/*` `observability/prometheus.yml` `releases/compose.template.yml` `releases/2*` `releases/README.md` `scripts/*` `.github/*` `release-please-config.json` `.release-please-manifest.json` `.sdkmanrc` `.mvn/*` `mvnw*` `project.env` `docs/adr/*` `docs/load/README.md` `docs/superpowers/specs/2026-12-30-rag-design.md` `CODEOWNERS` | deep | required |
+| critical | `eval/*` `services/*/src/main/resources/*` `services/*/src/main/java/*/adapter/in/*` `services/*/src/main/java/*/config/*` `services/*/src/test/java/*/ArchitectureTest.java` `services/*/src/test/resources/archunit*` `services/*/Dockerfile` `services/*/pom.xml` `pom.xml` `edge/*` `observability/prometheus.yml` `releases/compose.template.yml` `releases/2*` `releases/README.md` `scripts/*` `.github/*` `release-please-config.json` `.release-please-manifest.json` `.sdkmanrc` `.mvn/*` `mvnw*` `project.env` `docs/adr/*` `docs/load/README.md` `docs/superpowers/specs/2026-12-30-rag-design.md` `CODEOWNERS` | deep | required |
 
 ## Chores
 Runs: on demand, by hand, as `python3 .specs/kit/scripts/gates.py --file .specs/steering/autonomy.md`.
