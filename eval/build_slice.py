@@ -116,6 +116,8 @@ def plan(questions, sizes, ambiguous=frozenset(), total=10_000, withheld=60, sma
     for q in sorted(tuning, key=lambda q: rank("small", q["question_id"]))[:small_questions]:
         small_q.append(q["question_id"])
         small_d |= set(q["expected_doc_ids"])
+    if len(small_d) > small_docs:
+        raise ValueError(f"small_docs {small_docs} cannot hold {len(small_d)} reference documents")
     small = {"questions": sorted(small_q), "docs": sorted(small_d) + noise[:small_docs - len(small_d)]}
     return {"docs": docs, "questions": labelled, "withheld_docs": sorted(withheld_docs), "small": small}
 

@@ -75,6 +75,10 @@ class PlanTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "total"):
             b.plan(self.questions, self.sizes, total=20, withheld=10, small_docs=40, small_questions=20)
 
+    def test_should_fail_when_the_small_slice_cannot_hold_its_reference_documents(self):
+        with self.assertRaisesRegex(ValueError, "small_docs"):
+            b.plan(self.questions, self.sizes, total=300, withheld=10, small_docs=5, small_questions=20)
+
     def test_should_fail_when_a_reference_document_is_too_large(self):
         with self.assertRaisesRegex(ValueError, "both"):
             b.plan(self.questions, self.sizes | {"both": b.MAX_BYTES + 1}, total=300, withheld=10,

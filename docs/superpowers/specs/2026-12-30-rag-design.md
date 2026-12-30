@@ -161,7 +161,7 @@ sequenceDiagram
 flowchart LR
     s([Source]):::ext -.->|"a. send"| o[("original<br/>restricted store")]
     o -.->|"b. remove personal data (v4)"| c[("clean text<br/>+ access groups")]
-    c -.->|"c. chunk"| ch["chunks<br/>200 to 400 tokens"]
+    c -.->|"c. chunk"| ch["chunks<br/>150 to 350 tokens"]
     ch -.->|"d. embed"| v["vectors<br/>384 numbers each"]
     v -.->|"e. DocumentIndexed<br/>(id, version, chunks)"| k{{Kafka}}
     k -.->|"f. newer version?<br/>swap in one transaction"| i[("index")]
@@ -182,7 +182,7 @@ flowchart LR
 
 - **`Question`:** 3 to 1,000 characters after trimming. **`DocumentId`**, **`DocumentVersion`** and **`AccessGroups`**
   (never empty) validate at construction.
-- **Chunk:** 200 to 400 tokens, cut at paragraph or sentence ends, and prefixed with the document title.
+- **Chunk:** 150 to 350 tokens, so two to four fit the prompt budget, cut at paragraph or sentence ends, and prefixed with the document title.
   Stage 1 picks the size on the tuning half of the question set. The embedding model reads at most 512 tokens, so a longer chunk would be cut off without an error.
 - **Prompt budget:** rules, passages and question together stay within about 800 tokens, because reading them is most of the wait for the first
   word. Smaller chunks mean more of them fit. Which mix finds the right document most often is measured, not assumed.
