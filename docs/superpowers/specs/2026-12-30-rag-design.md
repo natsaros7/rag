@@ -292,7 +292,7 @@ questions waiting behind bulk loads there, a second embedder for ingestion is th
 
 **v4, personal data.** Email addresses, phone numbers, IBANs and card numbers are found by pattern and checksum in ingest-service and
 replaced by typed placeholders before chunking. Fake values are planted at known places, which gives an exact catch rate.
-Names are not detected: that needs another model, and the README lists it as a known gap. Originals stay in the `documents`
+Names are not detected: that needs another model, and the README lists it as a known gap. Originals stay in the `ingest_service`
 database, which ask-service has no credentials for.
 
 **v4, audit.** Two rows per question. The first is written before anything is sent: who, groups, question (with the same personal-data

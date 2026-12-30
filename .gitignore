@@ -53,4 +53,5 @@ node_modules/
 
 # model files and the built document slice; both are downloaded or rebuilt, and checked by SHA-256
 /models/*.gguf
+/models/.cache/
 /data/

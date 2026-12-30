@@ -66,7 +66,7 @@ TZ=UTC ./mvnw -B -ntp clean verify
 
 ```
 project.env              name, ports and load limit of this repo
-services/ask-service/   the service: Spring Boot, Dockerfile
+services/ask-service/    the service: Spring Boot, Dockerfile
 edge/                    nginx config
 releases/                compose template, one folder per train, results
 observability/           Prometheus and Grafana provisioning
