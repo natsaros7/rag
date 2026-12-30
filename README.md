@@ -76,6 +76,7 @@ docs/adr/                architecture decisions
 docs/load/               load journal and its validity rules
 docs/eval/               model measurements
 eval/                    builds the document set and its questions
+.specs/                  requirements and specs per stage, start at its README
 ```
 
 ## License
