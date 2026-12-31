@@ -50,3 +50,6 @@ logging:
 
 embedder:
   base-url: ${EMBEDDER_BASE_URL:http://localhost:8092}
+
+model:
+  base-url: ${MODEL_BASE_URL:http://localhost:8093}

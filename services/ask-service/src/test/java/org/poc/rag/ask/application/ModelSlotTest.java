@@ -25,27 +25,34 @@ class ModelSlotTest {
     }
 
     @Test
-    void should_wakeNext_when_slotIsGivenBack() throws InterruptedException {
+    void should_wakeNext_when_slotIsGivenBack() {
         final var slot = new ModelSlot(3);
         final var first = enter(slot);
         final var second = enter(slot);
-        assertThat(first.await()).isTrue();
-        final var waiting = CompletableFuture.supplyAsync(() -> await(second));
+        final var waiting = CompletableFuture.runAsync(() -> await(second));
         assertThat(waiting).isNotDone();
         first.close();
-        assertThat(waiting).succeedsWithin(Duration.ofSeconds(2)).isEqualTo(true);
+        assertThat(waiting).succeedsWithin(Duration.ofSeconds(2));
+        assertThat(second.holdsSlot()).isTrue();
     }
 
     @Test
-    void should_stopWaiting_when_ticketIsClosedByAnotherThread() {
-        final var slot = new ModelSlot(3);
+    void should_giveUpPlace_when_waitingThreadIsInterrupted() throws InterruptedException {
+        final var slot = new ModelSlot(1);
         final var first = enter(slot);
         final var second = enter(slot);
-        final var waiting = CompletableFuture.supplyAsync(() -> await(second));
-        second.close();
-        assertThat(waiting).succeedsWithin(Duration.ofSeconds(2)).isEqualTo(false);
+        final var waiting = Thread.ofVirtual().start(() -> {
+            try (second) {
+                second.await();
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        waiting.interrupt();
+        assertThat(waiting.join(Duration.ofSeconds(2))).isTrue();
+        final var third = enter(slot);
         first.close();
-        assertThat(enter(slot).holdsSlot()).isTrue();
+        assertThat(third.holdsSlot()).isTrue();
     }
 
     @Test
@@ -87,9 +94,9 @@ class ModelSlotTest {
         return slot.tryEnter().orElseThrow();
     }
 
-    private static boolean await(final Ticket ticket) {
+    private static void await(final Ticket ticket) {
         try {
-            return ticket.await();
+            ticket.await();
         } catch (final InterruptedException e) {
             throw new IllegalStateException(e);
         }

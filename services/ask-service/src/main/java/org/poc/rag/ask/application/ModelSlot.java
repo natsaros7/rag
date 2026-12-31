@@ -33,7 +33,7 @@ public class ModelSlot {
     private void grant(final Ticket ticket) {
         holder = ticket;
         if (ticket != null) {
-            ticket.settled.countDown();
+            ticket.granted.countDown();
         }
     }
 
@@ -47,12 +47,11 @@ public class ModelSlot {
         } else {
             waiting.remove(ticket);
         }
-        ticket.settled.countDown();
     }
 
     public final class Ticket implements AutoCloseable {
 
-        private final CountDownLatch settled = new CountDownLatch(1);
+        private final CountDownLatch granted = new CountDownLatch(1);
 
         private Ticket() {
         }
@@ -61,10 +60,8 @@ public class ModelSlot {
             return isHolder(this);
         }
 
-        /** Waits for the slot. False when the ticket was closed in the meantime, for example because the client left. */
-        public boolean await() throws InterruptedException {
-            settled.await();
-            return holdsSlot();
+        public void await() throws InterruptedException {
+            granted.await();
         }
 
         @Override
