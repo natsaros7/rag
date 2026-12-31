@@ -6,8 +6,8 @@
 ## Overview
 
 A public system-design lab: an assistant that answers from a company's documents and cites its sources, grown in measured stages (`docs/superpowers/specs/2026-12-30-rag-design.md:250-262`).
-Only the skeleton is built: a Spring Boot service without a use case, its Postgres and an nginx edge, run with Docker Compose. The model
-containers, the vector index and the question API arrive with v1.
+Built so far: storing documents and finding passages by meaning, with a Spring Boot service, Postgres with pgvector, a local embedding
+model and an nginx edge, run with Docker Compose. Answers from a language model arrive with `v1-answer`.
 
 ## Domain map
 
@@ -26,7 +26,8 @@ Repo-wide build files belong to no domain: `pom.xml`, `.mvn/`, `mvnw`, `.sdkmanr
 flowchart LR
   client([client]) -- HTTP --> edge["edge (nginx)"]
   edge -- "HTTP/1.1 keepalive" --> ask["ask-service"]
-  ask -- JDBC --> pg[("Postgres")]
+  ask -- JDBC --> pg[("Postgres + pgvector")]
+  ask -- HTTP --> emb["embedder (llama.cpp)"]
   subgraph obs["compose profile: observability"]
     prom[Prometheus] --> graf[Grafana]
     pgexp[postgres-exporter]
@@ -44,8 +45,9 @@ flowchart LR
 
 | Component | Path | Stack | Key deps | Ports / endpoints |
 |---|---|---|---|---|
-| ask-service 0.0.0 (unreleased) | `services/ask-service/` | Java 25, Spring Boot 4.2 (webmvc, validation, actuator, JDBC, Flyway), Micrometer Prometheus | postgres | 8080 in the compose network; `/actuator/health`, `/actuator/prometheus` |
-| postgres | `releases/compose.template.yml` | PostgreSQL 19 | none | 5432 in the compose network; database `ask_service` |
+| ask-service 0.0.0 (unreleased) | `services/ask-service/` | Java 25, Spring Boot 4.2 (webmvc, validation, actuator, JDBC, Flyway), Micrometer Prometheus | postgres, embedder | 8080 in the compose network; `/actuator/health`, `/actuator/prometheus` |
+| embedder | `releases/compose.template.yml` | llama.cpp (digest-pinned), bge-small-en-v1.5 | volume `models`, filled by `embedder-model` | 8080 in the compose network; `/v1/embeddings`, `/health` |
+| postgres | `releases/compose.template.yml` | PostgreSQL 19, pgvector 1.0 | none | 5432 in the compose network; database `ask_service` |
 | edge | `edge/nginx.conf`, copied per train | nginx 1.31 alpine-slim | ask-service | listens 80; published 127.0.0.1:8082 (`project.env:4`) |
 | prometheus | `observability/prometheus.yml` | Prometheus 3 | ask-service, postgres-exporter, cadvisor | 127.0.0.1:9092 |
 | grafana | `observability/grafana/` | Grafana 13, anonymous viewer | prometheus | 127.0.0.1:3002; dashboards `overview`, `jvm`, `k6`, `postgres` |

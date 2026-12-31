@@ -3,6 +3,7 @@ package org.poc.rag.ask;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,7 +14,7 @@ import org.springframework.web.client.RestClient;
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureMetrics // Boot disables metrics export in tests by default
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, StubEmbedderConfiguration.class})
 class MetricsIT {
 
     @LocalServerPort
@@ -32,5 +33,19 @@ class MetricsIT {
                 .contains("hikaricp_connections_pending")
                 .contains("tomcat_threads_busy_threads")
                 .contains("application=\"ask-service\"");
+    }
+
+    @Test
+    void should_timeEmbeddingAndDatabase_when_storingAndSearching() {
+        final var api = new ApiClient(port);
+        api.put("metrics", "Title", "text");
+        api.search("any question");
+
+        final var body = api.get("/actuator/prometheus").getBody();
+
+        for (final var operation : List.of("store", "search")) {
+            assertThat(body).containsPattern("rag_embed_seconds_count\\{[^}]*operation=\"" + operation + "\"[^}]*} [1-9]")
+                    .containsPattern("rag_db_seconds_count\\{[^}]*operation=\"" + operation + "\"[^}]*} [1-9]");
+        }
     }
 }

@@ -6,7 +6,7 @@ public record Document(DocumentId id, String title, String text, String source) 
 
     private static final int MAX_TITLE = 10_000;
     private static final int MAX_SOURCE = 100;
-    private static final int MAX_TEXT_BYTES = 200 * 1024;
+    private static final int MAX_TEXT_BYTES = 200_000;
     private static final int EMBEDDED_TITLE = 120;
 
     public Document {

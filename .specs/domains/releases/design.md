@@ -19,7 +19,7 @@ Docker Compose, bash, k6, Prometheus, Grafana, cAdvisor, GitHub Actions, release
 
 ## Data
 
-Volumes `pgdata` (Postgres) and `promdata` (Prometheus), kept by `stack-down.sh`.
+Volumes `pgdata` (Postgres), `models` (model files, each under its checksum) and `promdata` (Prometheus), kept by `stack-down.sh`.
 
 ## Config / ports
 

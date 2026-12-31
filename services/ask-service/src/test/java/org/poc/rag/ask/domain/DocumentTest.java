@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class DocumentTest {
 
     private static final DocumentId ID = new DocumentId("doc-1");
-    private static final int MAX_BYTES = 200 * 1024;
+    private static final int MAX_BYTES = 200_000;
 
     @ParameterizedTest
     @ValueSource(strings = {"a", "A_b-9"})

@@ -1,0 +1,47 @@
+package org.poc.rag.ask.adapter.in.web;
+
+import org.poc.rag.ask.application.TextNotEmbeddableException;
+import org.poc.rag.ask.application.port.out.EmbedderUnavailableException;
+import org.poc.rag.ask.application.port.out.TextTooLongException;
+import org.poc.rag.ask.domain.DocumentTooLargeException;
+import org.poc.rag.ask.domain.InvalidInputException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+class ProblemHandler {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ProblemHandler.class);
+
+    @ExceptionHandler
+    ProblemDetail invalid(final InvalidInputException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail tooLarge(final DocumentTooLargeException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, e.getMessage());
+    }
+
+    /** Only a question gets here: a document's chunks are halved instead. */
+    @ExceptionHandler
+    ProblemDetail questionTooLong(final TextTooLongException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "question is too long for the embedding model");
+    }
+
+    @ExceptionHandler
+    ProblemDetail notEmbeddable(final TextNotEmbeddableException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+    }
+
+    @ExceptionHandler
+    ProblemDetail unavailable(final EmbedderUnavailableException e) {
+        // only the type of the cause: its message can quote the embedder's answer, and that can quote the text
+        LOG.warn("{} ({})", e.getMessage(), e.getCause() == null ? "no cause" : e.getCause().getClass().getSimpleName());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "search is not available, try again later");
+    }
+}

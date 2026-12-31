@@ -4,7 +4,7 @@
 
 ## Stack
 
-nginx 1.31 alpine-slim, one server block in `edge/nginx.conf`, mounted read-only (`releases/compose.template.yml:43-54`).
+nginx 1.31 alpine-slim, one server block in `edge/nginx.conf`, mounted read-only (`releases/compose.template.yml:88-99`).
 
 ## Behaviour
 
