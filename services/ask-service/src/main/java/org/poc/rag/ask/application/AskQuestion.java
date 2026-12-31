@@ -8,6 +8,7 @@ import org.poc.rag.ask.application.AnswerListener.Outcome;
 import org.poc.rag.ask.application.port.out.AnswerModel;
 import org.poc.rag.ask.application.port.out.AnswerModel.Answer;
 import org.poc.rag.ask.application.port.out.ModelUnavailableException;
+import org.poc.rag.ask.application.port.out.PromptTooLongException;
 import org.poc.rag.ask.config.AskProperties;
 import org.poc.rag.ask.domain.Citations;
 import org.poc.rag.ask.domain.Passage;
@@ -48,7 +49,8 @@ public class AskQuestion {
      * The caller has to run the result, which gives the place back.
      *
      * @throws QueueFullException        when too many questions wait
-     * @throws ModelUnavailableException when the model does not accept the question
+     * @throws ModelUnavailableException when the model does not answer
+     * @throws PromptTooLongException    when the model cannot read that much
      */
     public PendingAnswer prepare(final Question question) {
         final var started = System.nanoTime();
@@ -56,6 +58,7 @@ public class AskQuestion {
         if (passages.isEmpty() || passages.getFirst().similarity() < settings.relevanceFloor()) {
             return listener -> notInDocuments(listener, started);
         }
+        final var searched = System.nanoTime();
         final var prompt = Prompt.of(question, passages, settings.contextChars());
         final var ticket = slot.tryEnter().orElseThrow(() -> {
             count("rejected");
@@ -63,8 +66,8 @@ public class AskQuestion {
         });
         try {
             final var answer = ticket.holdsSlot() ? model.start(prompt) : null;
-            return listener -> run(new Run(prompt, ticket, answer, listener, started));
-        } catch (final RuntimeException e) {
+            return listener -> run(new Run(prompt, ticket, answer, listener, started, searched));
+        } catch (final RuntimeException | Error e) { // a slot that is not given back would stop all answers
             ticket.close();
             count("failed");
             throw e;
@@ -83,12 +86,16 @@ public class AskQuestion {
     }
 
     private void run(final Run run) {
-        try (var ticket = run.ticket()) {
+        try (var ticket = run.ticket(); var started = run.answer()) {
             ticket.await();
-            final var queued = run.answer() == null ? since(run.started()) : Duration.ZERO;
+            final var queued = started == null ? since(run.searched()) : Duration.ZERO;
             metrics.timer("rag.ask.queue").record(queued);
-            try (var answer = run.answer() == null ? model.start(run.prompt()) : run.answer()) {
-                write(run, answer, queued);
+            if (started != null) {
+                write(run, started, queued);
+            } else {
+                try (var answer = model.start(run.prompt())) {
+                    write(run, answer, queued);
+                }
             }
         } catch (final InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -154,7 +161,7 @@ public class AskQuestion {
     }
 
     /** @param answer null when the question has to wait first */
-    private record Run(Prompt prompt, ModelSlot.Ticket ticket, Answer answer, AnswerListener listener, long started) {
+    private record Run(Prompt prompt, ModelSlot.Ticket ticket, Answer answer, AnswerListener listener, long started, long searched) {
     }
 
     /** Has to run on a virtual thread; interrupting it stops the answer and frees the model, see {@link Answer}. */

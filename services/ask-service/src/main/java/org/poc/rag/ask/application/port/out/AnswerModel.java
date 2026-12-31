@@ -8,7 +8,8 @@ public interface AnswerModel {
     /**
      * Returns when the model has accepted the prompt, before its first word.
      *
-     * @throws ModelUnavailableException when it does not accept it
+     * @throws PromptTooLongException    when the prompt is over its context
+     * @throws ModelUnavailableException when it does not accept it for another reason
      */
     Answer start(Prompt prompt);
 

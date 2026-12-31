@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class StubModel implements AutoCloseable {
 
     /** What the server does after its headers. */
-    public enum Behaviour { ANSWER, REFUSE, STALL, BREAK_OFF, REPORT_ERROR }
+    public enum Behaviour { ANSWER, REFUSE, TOO_LONG, STALL, BREAK_OFF, REPORT_ERROR }
 
     private final ServerSocket server;
     private final List<String> requests = new CopyOnWriteArrayList<>();
@@ -87,6 +87,13 @@ public final class StubModel implements AutoCloseable {
             final var out = socket.getOutputStream();
             if (now == Behaviour.REFUSE) {
                 out.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                return;
+            }
+            if (now == Behaviour.TOO_LONG) {
+                final var body = "{\"error\":{\"code\":400,\"message\":\"request (4300 tokens) exceeds the available context size (4096 tokens), "
+                        + "try increasing it\",\"type\":\"exceed_context_size_error\"}}";
+                out.write(("HTTP/1.1 400 Bad Request\r\nContent-Length: " + body.length() + "\r\nConnection: close\r\n\r\n" + body)
+                        .getBytes(StandardCharsets.US_ASCII));
                 return;
             }
             final var watcher = Thread.ofVirtual().start(() -> watch(socket));

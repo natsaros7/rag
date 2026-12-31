@@ -4,6 +4,7 @@ import org.poc.rag.ask.application.QueueFullException;
 import org.poc.rag.ask.application.TextNotEmbeddableException;
 import org.poc.rag.ask.application.port.out.EmbedderUnavailableException;
 import org.poc.rag.ask.application.port.out.ModelUnavailableException;
+import org.poc.rag.ask.application.port.out.PromptTooLongException;
 import org.poc.rag.ask.application.port.out.TextTooLongException;
 import org.poc.rag.ask.domain.DocumentTooLargeException;
 import org.poc.rag.ask.domain.InvalidInputException;
@@ -60,6 +61,11 @@ class ProblemHandler {
     ProblemDetail modelUnavailable(final ModelUnavailableException e) {
         LOG.warn("{} ({})", e.getMessage(), e.getCause() == null ? "no cause" : e.getCause().getClass().getSimpleName());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "the language model is not available, try again later");
+    }
+
+    @ExceptionHandler
+    ProblemDetail promptTooLong(final PromptTooLongException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
     }
 
     @ExceptionHandler

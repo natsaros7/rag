@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.poc.rag.ask.StubModel.Behaviour;
 import org.poc.rag.ask.application.AskQuestion;
@@ -191,12 +192,29 @@ class AskApiIT {
     }
 
     @Test
+    void should_answer422_when_promptIsTooLongForTheModel() {
+        MODEL.behave(Behaviour.TOO_LONG);
+        assertProblem(ask("How long is leave?"), 422);
+    }
+
+    /** Awaitility also reports an exception that ended any other thread meanwhile, such as the one that wrote to a client that left. */
+    @RepeatedTest(10)
+    void should_endQuietly_when_clientsLeaveAtAnyMoment() {
+        MODEL.behave(Behaviour.STALL);
+        final var left = count("left");
+        final var asked = IntStream.range(0, 4).mapToObj(i -> ask("question " + i)).toList();
+        asked.reversed().forEach(Stream::close);
+        await().atMost(SOON).until(() -> count("left") == left + 4);
+    }
+
+    @Test
     void should_sendError_when_modelRefusesAfterWaiting() {
-        MODEL.answer(Duration.ofMillis(300), "a", "b");
-        ask("the first");
+        MODEL.behave(Behaviour.STALL);
+        final var first = ask("the first");
         final var second = ask("the second");
         assertThat(second.status()).isEqualTo(200);
         MODEL.behave(Behaviour.REFUSE);
+        first.close();
         assertThat(second.rest()).singleElement().asString().startsWith("error {\"message\":");
     }
 

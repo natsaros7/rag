@@ -30,15 +30,15 @@ class AskController {
 
     @PostMapping("/api/ask")
     SseEmitter ask(@RequestBody final AskBody body) {
-        final var pending = askQuestion.prepare(new Question(body.question()));
+        final var question = new Question(body.question());
         final var emitter = new SseEmitter(0L); // no limit here: without the 0 Tomcat ends the stream after 30 s
         final var events = new Events(emitter);
+        final var pending = askQuestion.prepare(question); // from here to the start of the worker nothing may fail
         final var worker = Thread.ofVirtual().name("answer").unstarted(() -> {
             try {
                 pending.run(events);
             } finally {
-                events.quiet.countDown();
-                emitter.complete();
+                events.end();
             }
         });
         emitter.onError(e -> worker.interrupt());
@@ -78,7 +78,16 @@ class AskController {
 
         @Override
         public void failed() {
-            send("error", new Failure("the answer broke off, try again later"));
+            send("error", new Failure("the answer broke off"));
+        }
+
+        private void end() {
+            quiet.countDown();
+            try {
+                emitter.complete();
+            } catch (final IllegalStateException e) {
+                // the client left, and the server has ended the request already
+            }
         }
 
         private void send(final String name, final Object data) {

@@ -110,6 +110,29 @@ class AskQuestionTest {
     }
 
     @Test
+    void should_hangUpOnModel_when_clientLeftBeforeTheAnswerRuns() {
+        found(0.9);
+        final var pending = ask.prepare(QUESTION);
+        final var heard = new Heard();
+        Thread.currentThread().interrupt();
+        pending.run(heard);
+        assertThat(Thread.interrupted()).isTrue();
+        assertThat(heard.events).isEmpty();
+        assertThat(model.closed).isEqualTo(1);
+        assertThat(count("left")).isEqualTo(1);
+        assertThat(run().events).endsWith("done");
+    }
+
+    @Test
+    void should_giveSlotBack_when_modelCallDiesWithAnError() {
+        found(0.9);
+        model.dies = true;
+        assertThatThrownBy(() -> ask.prepare(QUESTION)).isInstanceOf(OutOfMemoryError.class);
+        model.dies = false;
+        assertThat(run().events).endsWith("done");
+    }
+
+    @Test
     void should_refuse_when_queueIsFull() {
         found(0.9);
         final var first = ask.prepare(QUESTION);
@@ -186,11 +209,15 @@ class AskQuestionTest {
         private final List<Prompt> prompts = new ArrayList<>();
         private List<String> tokens = List.of("Sixteen weeks [1].");
         private boolean refuses;
+        private boolean dies;
         private int closed;
 
         @Override
         public Answer start(final Prompt prompt) {
             prompts.add(prompt);
+            if (dies) {
+                throw new OutOfMemoryError("test");
+            }
             if (refuses) {
                 throw new ModelUnavailableException("refused");
             }

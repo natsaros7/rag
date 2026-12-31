@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.poc.rag.ask.application.port.out.AnswerModel;
 import org.poc.rag.ask.application.port.out.ModelUnavailableException;
+import org.poc.rag.ask.application.port.out.PromptTooLongException;
 import org.poc.rag.ask.config.ModelProperties;
 import org.poc.rag.ask.domain.Prompt;
 import org.springframework.http.MediaType;
@@ -53,7 +54,12 @@ class HttpAnswerModel implements AnswerModel {
                         // closing the response would first read the answer to its end, closing its body hangs up
                         final var body = new BufferedReader(new InputStreamReader(response.getBody(), StandardCharsets.UTF_8));
                         if (response.getStatusCode().value() != 200) {
+                            // the status alone does not tell a long prompt from a broken request
+                            final var tooLong = body.lines().limit(20).anyMatch(line -> line.contains("exceed_context_size_error"));
                             body.close();
+                            if (tooLong) {
+                                throw new PromptTooLongException();
+                            }
                             throw new ModelUnavailableException("the model answered " + response.getStatusCode().value());
                         }
                         return new StreamedAnswer(body);

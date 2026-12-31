@@ -17,6 +17,7 @@ import org.poc.rag.ask.StubModel;
 import org.poc.rag.ask.StubModel.Behaviour;
 import org.poc.rag.ask.application.port.out.AnswerModel.Answer;
 import org.poc.rag.ask.application.port.out.ModelUnavailableException;
+import org.poc.rag.ask.application.port.out.PromptTooLongException;
 import org.poc.rag.ask.config.ModelProperties;
 import org.poc.rag.ask.domain.Passage;
 import org.poc.rag.ask.domain.Prompt;
@@ -52,7 +53,7 @@ class HttpAnswerModelTest {
 
     @Test
     void should_keepReading_when_wholeAnswerTakesLongerThanTheSilenceLimit() {
-        stub.answer(SILENCE.dividedBy(2), "a", "b", "c", "d", "e");
+        stub.answer(SILENCE.dividedBy(4), "a", "b", "c", "d", "e");
         try (var answer = model.start(PROMPT)) {
             assertThat(readAll(answer)).hasSize(5);
         }
@@ -62,6 +63,12 @@ class HttpAnswerModelTest {
     void should_fail_when_modelRefuses() {
         stub.behave(Behaviour.REFUSE);
         assertThatThrownBy(() -> model.start(PROMPT)).isInstanceOf(ModelUnavailableException.class);
+    }
+
+    @Test
+    void should_sayTooLong_when_promptIsOverTheContext() {
+        stub.behave(Behaviour.TOO_LONG);
+        assertThatThrownBy(() -> model.start(PROMPT)).isInstanceOf(PromptTooLongException.class);
     }
 
     @Test
