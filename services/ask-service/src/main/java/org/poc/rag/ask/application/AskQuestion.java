@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import org.poc.rag.ask.application.AnswerListener.Outcome;
 import org.poc.rag.ask.application.port.out.AnswerModel;
 import org.poc.rag.ask.application.port.out.AnswerModel.Answer;
@@ -123,17 +124,18 @@ public class AskQuestion {
             throw new ModelUnavailableException("the model's answer was empty");
         }
         final var total = since(run.started());
-        final var answered = !isNotFound(text.toString());
-        final var citations = answered ? Citations.in(text.toString(), sent.size()) : List.<Integer>of();
+        final var citations = Citations.in(text.toString(), sent.size());
+        final var answered = !citations.isEmpty() || !declines(text.toString());
         run.listener().done(new Outcome(citations, answered, !citations.isEmpty(), queued, firstWord, total));
         metrics.timer("rag.ask.answer").record(total);
         tokensPerSecond.record(answer.tokensPerSecond());
         count(!answered ? "not_answered" : citations.isEmpty() ? "not_grounded" : "answered");
     }
 
-    /** A small model does not always repeat the full stop. */
-    private static boolean isNotFound(final String answer) {
-        return answer.strip().replaceAll("\\.$", "").equalsIgnoreCase(Prompt.NOT_FOUND.replaceAll("\\.$", ""));
+    /** A small model likes to add a sentence of its own to the one it was given, or to drop the full stop. */
+    private static boolean declines(final String answer) {
+        final var sentence = Prompt.NOT_FOUND.substring(0, Prompt.NOT_FOUND.length() - 1);
+        return answer.toLowerCase(Locale.ROOT).contains(sentence.toLowerCase(Locale.ROOT));
     }
 
     private void end(final AnswerListener listener, final RuntimeException cause) {

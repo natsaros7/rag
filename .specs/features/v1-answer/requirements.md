@@ -1,6 +1,6 @@
 # v1-answer Stage v1, part 2: a streamed answer with its sources — Requirements
 
-Status: In progress (approved 2026-12-31)
+Status: Done 2026-12-31 (branch `orch/v1-answer/integration`)
 
 Tracker: none. Branch `orch/v1-answer/integration`. Size M. Starts when `v1-search` is merged.
 
@@ -26,7 +26,7 @@ As an employee, I want a short answer with numbered sources, or a clear "not in 
 | ID | Requirement | Acceptance |
 |---|---|---|
 | [REQ-ANS-01] | **The answer is streamed, sources first.** `POST /api/ask` with `{question}` answers 200 as `text/event-stream`: one `sources`, then `token` events, then one `done` with the citations used, `answered`, `grounded` and timings. A question follows the same rules as in search, else 400 | `AskApiIT#should_streamSourcesTokensDone_when_passagesFound`, `#should_answer400_when_embedderRefusesQuestion` |
-| [REQ-ANS-02] | **Nothing relevant means no model call.** When the best similarity is under the relevance floor, or nothing is stored, the stream is empty `sources`, one fixed sentence as `token`, and `done` with `answered: false`. When the model itself answers with that fixed sentence, `answered` is false too | `AskQuestionTest#should_notCallModel_when_bestPassageIsBelowFloor`, one case exactly at the floor, `#should_reportNotAnswered_when_modelDeclines` |
+| [REQ-ANS-02] | **Nothing relevant means no model call.** When the best similarity is under the relevance floor, or nothing is stored, the stream is empty `sources`, one fixed sentence as `token`, and `done` with `answered: false`. When the answer of the model contains that sentence and cites nothing, `answered` is false too | `AskQuestionTest#should_notCallModel_when_bestPassageIsBelowFloor`, one case exactly at the floor, `#should_reportNotAnswered_when_modelDeclines` |
 | [REQ-ANS-03] | **The prompt stays small.** Passages go in best first, whole, while they fit in 2,400 characters, which is two full chunks or more short ones; the best one always goes in. `sources` lists exactly the passages sent, with their numbers | `PromptTest`; jqwik: never over the limit unless it is the single best passage |
 | [REQ-ANS-04] | **Only real citations count.** A `[n]` that matches no passage sent is left out of `citations`. An answer without a valid one is `grounded: false` | `CitationsTest`: `[1]`, `[1][2]`, `[1, 2]`, `[9]`, none; `AskQuestionTest`: one split over two tokens |
 | [REQ-ANS-05] | **One question at a time, three may wait.** The next one gets 503 with `Retry-After: 15` at once, before any event. Waiting questions are served in order | `ModelSlotTest`, `AskApiIT#should_serveInOrder_when_questionsWaitOverSeveralHeartbeats`, `AskApiIT#should_answer503_when_queueIsFull` |

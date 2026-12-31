@@ -74,7 +74,8 @@ class AskQuestionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"This is not in the documents.", " this is not in the documents\n"})
+    @ValueSource(strings = {"This is not in the documents.", " this is not in the documents\n",
+            "The passages say nothing about a tournament. This is not in the documents."})
     void should_reportNotAnswered_when_modelDeclines(final String answer) {
         found(0.9);
         model.tokens = List.of(answer);
@@ -82,6 +83,15 @@ class AskQuestionTest {
         assertThat(outcome.answered()).isFalse();
         assertThat(outcome.citations()).isEmpty();
         assertThat(count("not_answered")).isEqualTo(1);
+    }
+
+    @Test
+    void should_reportAnswered_when_modelCitesPassageAndDeclinesTheRest() {
+        found(0.9);
+        model.tokens = List.of("Sixteen weeks [1]. The pay: this is not in the documents.");
+        final var outcome = run().outcome;
+        assertThat(outcome.answered()).isTrue();
+        assertThat(outcome.citations()).containsExactly(1);
     }
 
     @Test
