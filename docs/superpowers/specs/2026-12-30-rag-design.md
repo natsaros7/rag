@@ -1,6 +1,6 @@
 # RAG POC: design
 
-Date: 2026-12-30 · Status: approved by Nikos, 2026-12-30 · Amended 2026-12-30 with the first measurements ([model fit](../../eval/2026-12-30-model-fit.md)): §5.3, §5.4, §5.6, §6.1, §7, §8, §11, §13 · Owner: Nikos Atsaros
+Date: 2026-12-30 · Status: approved by Nikos, 2026-12-30 · Amended 2026-12-30 with the first measurements ([model fit](../../eval/2026-12-30-model-fit.md)): §5.3, §5.4, §5.6, §6.1, §7, §8, §11, §13 · Amended 2026-12-31 (ADR 0005, model files in a volume): §5.4, §5.6, §5.7, §9, §10, §11 · Owner: Nikos Atsaros
 
 ## 1. Intent
 
@@ -376,7 +376,7 @@ its "empty rule fails" probe, 85% line coverage per module, and no check that ca
 G1 and G3 use a stub model server that streams fixed text, so they are quick and repeatable. The train job in CI runs the smoke test
 once with the real model before it proposes a train.
 
-Extra ArchUnit rules: `domain` and `application` import no HTTP client, and only the search adapter reads the chunk table.
+Extra ArchUnit rules: only `adapter/out` and `config` use an HTTP client, and only the Postgres adapter uses JDBC.
 
 ## 10. Repository, releases and operations
 
@@ -392,7 +392,6 @@ rag/
   edge/                      nginx config
   eval/                      question split, expected baselines, grades, small slice
   load/                      k6 scripts
-  models/                    download manifest with SHA-256; the files are ignored by git
   releases/  observability/  scripts/  docs/adr/  docs/load/  docs/eval/
 ```
 

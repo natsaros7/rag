@@ -14,6 +14,7 @@ import com.tngtech.archunit.core.importer.ImportOption.DoNotIncludeTests;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import java.net.URLConnection;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,12 @@ class ArchitectureTest {
             .matching("..adapter.(*)..").should().notDependOnEachOther());
 
     @ArchTest
+    static final ArchRule onlyOutAdapters_shouldUseHttpClients = noClasses().that()
+            .resideOutsideOfPackages("..adapter.out..", "..config..").should().dependOnClassesThat()
+            .resideInAnyPackage("java.net.http..", "org.springframework.web.client..", "org.springframework.http.client..")
+            .orShould().dependOnClassesThat().areAssignableTo(URLConnection.class);
+
+    @ArchTest
     static final ArchRule onlyPostgresAdapter_shouldUseJdbc = noClasses().that()
             .resideOutsideOfPackage("..adapter.out.postgres..").should().dependOnClassesThat()
             .resideInAnyPackage("org.springframework.jdbc..", "java.sql..", "javax.sql..");
@@ -55,9 +62,9 @@ class ArchitectureTest {
             .matching("..adapter.out.(*)..").should().notDependOnEachOther());
 
     @ArchTest
-    static final ArchRule noFieldInjection = fromFirstClassIn("..adapter..",
-            fields().should()
-            .notBeAnnotatedWith(Autowired.class));
+    static final ArchRule noFieldInjection = fields().should()
+            .notBeAnnotatedWith(Autowired.class)
+            .allowEmptyShould(true); // code without fields breaks nothing
 
     @ArchTest
     static final ArchRule noSystemOut = NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;

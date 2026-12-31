@@ -1,7 +1,7 @@
 # v1-answer Stage v1, part 2: a streamed answer with its sources — Design
 
 Risk: medium. A slot that is not given back stops all answers without an error, so the queue and the disconnect handling get the deep review.
-Decided in `docs/adr/0003-local-model-in-a-cpu-container.md`.
+Decided in `docs/adr/0003-local-model-in-a-cpu-container.md` and `docs/adr/0005-rest-client-for-the-model-servers.md`.
 
 - **Touches:** `services/ask-service/` `edge/nginx.conf` `releases/compose.template.yml` `scripts/smoke.sh` `scripts/stack-up.sh` `scripts/cut-train.sh`
   `scripts/load.sh` `README.md` `docs/load/README.md` `stub-model/` `.github/workflows/ci.yml` `CLAUDE.md` `.specs/steering/spec-rules.md` `docs/superpowers/specs/2026-12-30-rag-design.md`
