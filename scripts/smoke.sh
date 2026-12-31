@@ -18,16 +18,16 @@ trap cleanup EXIT
 [[ $(put smoke-canteen "Canteen" "Lunch is served from noon to two. The menu is on the wall next to the entrance.") == 200 ]] || fail "PUT smoke-canteen"
 [[ $(put smoke-leave "Parental leave" "New parents get sixteen weeks off with full pay.") == 200 ]] || fail "PUT smoke-leave"
 
-# no word in common with the document: only the real embedding model finds it
-first=$(json question "How long can I stay away after my baby is born?" |
+# no word in common with the document: only the real embedding model finds it; other documents may be loaded, so compare only ours
+first=$(python3 -c 'import json; print(json.dumps({"question": "How long can I stay away after my baby is born?", "limit": 50}))' |
   curl -s --max-time 10 -H 'Content-Type: application/json' --data-binary @- "$BASE/api/search" |
-  python3 -c 'import json, sys; print(json.load(sys.stdin)["passages"][0]["documentId"])') || fail "POST /api/search"
+  python3 -c 'import json, sys; print(next(p["documentId"] for p in json.load(sys.stdin)["passages"] if p["documentId"].startswith("smoke-")))') || fail "POST /api/search"
 [[ $first == smoke-leave ]] || fail "search expected smoke-leave first, got: $first"
 
 # about one token per character: the embedder refuses the chunk, so the service has to halve it
 symbols=$(python3 -c 'print("#7%&" * 300)')
 [[ $(put smoke-symbols "Symbols" "$symbols") == 200 ]] || fail "PUT of a text the embedder refuses at first"
-chunks=$(curl -s --max-time 10 "$BASE/api/documents/smoke-symbols" | python3 -c 'import json, sys; print(json.load(sys.stdin)["chunks"])')
+chunks=$(curl -s --max-time 10 "$BASE/api/documents/smoke-symbols" | python3 -c 'import json, sys; print(json.load(sys.stdin)["chunks"])') || fail "GET smoke-symbols"
 [[ $chunks -gt 1 ]] || fail "smoke-symbols was not halved, so this check proves nothing (chunks: $chunks)"
 
 cleanup

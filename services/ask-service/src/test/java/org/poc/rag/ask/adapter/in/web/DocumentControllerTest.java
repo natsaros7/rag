@@ -2,6 +2,7 @@ package org.poc.rag.ask.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -20,10 +21,14 @@ import org.poc.rag.ask.application.port.out.StoredDocument;
 import org.poc.rag.ask.domain.DocumentId;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionTimedOutException;
 import tools.jackson.databind.ObjectMapper;
 
 @WebMvcTest(DocumentController.class)
@@ -99,6 +104,22 @@ class DocumentControllerTest {
                 .content("{\"title\":").exchange(), 400);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\\u0000", "\\ud800"})
+    void should_answer400_when_textCannotBeStored(final String escape) {
+        assertRefused(mvc.put().uri("/api/documents/doc-1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"t\",\"source\":\"s\",\"text\":\"a" + escape + "b\"}").exchange(), 400);
+    }
+
+    @Test
+    void should_answer503_when_databaseIsUnavailable() {
+        for (final var problem : List.of(new QueryTimeoutException("slow"), new TransactionTimedOutException("slow"),
+                new CannotCreateTransactionException("none"), new DataAccessResourceFailureException("down"))) {
+            doThrow(problem).when(storeDocument).store(any());
+            assertThat(put("doc-1", body(Map.of()))).hasStatus(503).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        }
+    }
+
     @Test
     void should_answer422_when_textCannotBeEmbedded() {
         when(storeDocument.store(any())).thenThrow(new TextNotEmbeddableException());
@@ -117,7 +138,7 @@ class DocumentControllerTest {
                 .thenReturn(Optional.of(new StoredDocument("doc-1", 2, "Title", "slack", 4)));
         assertThat(mvc.get().uri("/api/documents/doc-1")).hasStatus(200).bodyJson().isStrictlyEqualTo(
                 "{\"id\":\"doc-1\",\"version\":2,\"title\":\"Title\",\"source\":\"slack\",\"chunks\":4}");
-        assertThat(mvc.get().uri("/api/documents/doc-2")).hasStatus(404);
+        assertThat(mvc.get().uri("/api/documents/doc-2")).hasStatus(404).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     @Test

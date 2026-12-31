@@ -16,6 +16,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 class PostgresPassageIndex implements PassageIndex {
 
+    /** The inner query stands alone so that the vector index can answer it. */
+    static final String SEARCH = """
+            select n.document_id, d.title, d.source, n.position, n.text, 1 - n.distance as similarity
+            from (
+                select document_id, position, text, embedding <=> :question::vector as distance
+                from chunk order by embedding <=> :question::vector limit :limit
+            ) n join document d on d.id = n.document_id
+            order by n.distance, n.document_id, n.position""";
+
     private final JdbcClient jdbc;
 
     PostgresPassageIndex(final JdbcClient jdbc) {
@@ -23,7 +32,7 @@ class PostgresPassageIndex implements PassageIndex {
     }
 
     @Override
-    @Transactional
+    @Transactional(timeout = 5) // after up to 50 s of embedding, the edge gives up at 60 s
     public long replace(final Document document, final List<EmbeddedChunk> chunks) {
         // first, because its row lock makes a second writer of the same document wait
         final var version = jdbc.sql("""
@@ -63,16 +72,9 @@ class PostgresPassageIndex implements PassageIndex {
         jdbc.sql("delete from document where id = :id").param("id", id.value()).update();
     }
 
-    /** The inner query stands alone so that the vector index can answer it. */
     @Override
     public List<Passage> search(final float[] question, final int limit) {
-        return jdbc.sql("""
-                select n.document_id, d.title, d.source, n.position, n.text, 1 - n.distance as similarity
-                from (
-                    select document_id, position, text, embedding <=> :question::vector as distance
-                    from chunk order by embedding <=> :question::vector limit :limit
-                ) n join document d on d.id = n.document_id
-                order by n.distance, n.document_id, n.position""")
+        return jdbc.sql(SEARCH)
                 .param("question", Arrays.toString(question))
                 .param("limit", limit)
                 .query(Passage.class).list();

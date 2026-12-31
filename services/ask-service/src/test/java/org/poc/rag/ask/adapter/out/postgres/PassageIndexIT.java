@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.offset;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Sequential scans are off in this context, so that the vector index answers and not a scan of the small test table. */
 @SpringBootTest(properties = "spring.datasource.hikari.connection-init-sql="
@@ -38,6 +41,8 @@ class PassageIndexIT {
     private PassageIndex index;
     @Autowired
     private JdbcClient jdbc;
+    @Autowired
+    private TransactionTemplate transactions;
 
     @BeforeEach
     void empty() {
@@ -84,6 +89,17 @@ class PassageIndexIT {
     }
 
     @Test
+    void should_giveUp_when_anotherWriterHoldsTheDocument() {
+        index.replace(document("a", "Old"), chunks("one"));
+        transactions.executeWithoutResult(status -> {
+            jdbc.sql("select 1 from document where id = 'a' for update").query(Integer.class).single();
+            final var put = CompletableFuture.supplyAsync(() -> index.replace(document("a", "New"), chunks("two")));
+            assertThat(put).failsWithin(Duration.ofSeconds(8));
+        });
+        assertThat(index.find(new DocumentId("a")).orElseThrow().title()).isEqualTo("Old");
+    }
+
+    @Test
     void should_removeChunks_when_documentIsRemoved() {
         index.replace(document("a", "Title"), chunks("one"));
         index.remove(new DocumentId("a"));
@@ -95,8 +111,8 @@ class PassageIndexIT {
     @Test
     void should_useVectorIndex_when_searching() {
         storeMany();
-        final var plan = jdbc.sql("explain select document_id from chunk order by embedding <=> :q::vector limit 5")
-                .param("q", Arrays.toString(vector(1))).query(String.class).list();
+        final var plan = jdbc.sql("explain " + PostgresPassageIndex.SEARCH)
+                .param("question", Arrays.toString(vector(1))).param("limit", 5).query(String.class).list();
         assertThat(String.join("\n", plan)).contains("chunk_embedding_idx");
     }
 

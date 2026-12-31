@@ -7,7 +7,6 @@ import org.poc.rag.ask.domain.Document;
 import org.poc.rag.ask.domain.DocumentId;
 import org.poc.rag.ask.domain.InvalidInputException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/documents/{id}")
@@ -39,8 +39,9 @@ class DocumentController {
     }
 
     @GetMapping
-    ResponseEntity<StoredDocument> get(@PathVariable final String id) {
-        return ResponseEntity.of(index.find(new DocumentId(id)));
+    StoredDocument get(@PathVariable final String id) {
+        return index.find(new DocumentId(id))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no such document"));
     }
 
     @DeleteMapping

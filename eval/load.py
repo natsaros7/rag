@@ -51,7 +51,8 @@ def store(base, doc, pause):
             return None
         if status not in (0, 502, 503, 504):
             break
-        time.sleep(pause * attempt)
+        if attempt < TRIES - 1:
+            time.sleep(pause * (attempt + 1))
     return f"{doc['doc_id']}: " + (f"status {status}" if status else "no answer")
 
 

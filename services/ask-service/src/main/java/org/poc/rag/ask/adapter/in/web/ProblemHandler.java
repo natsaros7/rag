@@ -7,8 +7,11 @@ import org.poc.rag.ask.domain.DocumentTooLargeException;
 import org.poc.rag.ask.domain.InvalidInputException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -42,6 +45,12 @@ class ProblemHandler {
     ProblemDetail unavailable(final EmbedderUnavailableException e) {
         // only the type of the cause: its message can quote the embedder's answer, and that can quote the text
         LOG.warn("{} ({})", e.getMessage(), e.getCause() == null ? "no cause" : e.getCause().getClass().getSimpleName());
-        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "search is not available, try again later");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "the embedding model is not available, try again later");
+    }
+
+    @ExceptionHandler({TransientDataAccessException.class, DataAccessResourceFailureException.class, TransactionException.class})
+    ProblemDetail databaseUnavailable(final Exception e) {
+        LOG.warn("the database did not answer ({})", e.getClass().getSimpleName());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "the database is not available, try again later");
     }
 }
