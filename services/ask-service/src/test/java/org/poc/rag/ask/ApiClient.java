@@ -27,6 +27,12 @@ public final class ApiClient {
                 .body(Map.of("question", question)).retrieve().toEntity(String.class);
     }
 
+    /** The whole event stream, or the error answer. */
+    public String ask(final String question) {
+        return client.post().uri("/api/ask").contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("question", question)).retrieve().body(String.class);
+    }
+
     public ResponseEntity<String> get(final String path) {
         return client.get().uri(path).retrieve().toEntity(String.class);
     }

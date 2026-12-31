@@ -56,7 +56,7 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
    | S1 | Spec lint | `python3 .specs/kit/scripts/spec_lint.py --cites` |
    | E1 | Document slice tests | `python3 -m unittest discover -s eval` |
    | G1 | Build + unit + IT + ArchUnit + coverage | `. scripts/gate-env.sh && TZ=UTC ./mvnw -B -ntp clean verify` |
-   | G3 | Stack smoke | `nc -z 127.0.0.1 8082 && { echo "port 8082 busy: another stack is up, nothing started" >&2; exit 1; }; . scripts/gate-env.sh \|\| exit 1; EDGE_CONF= OBS_DIR= scripts/stack-up.sh local && scripts/smoke.sh; rc=$?; scripts/stack-down.sh; exit $rc` |
+   | G3 | Stack smoke | `nc -z 127.0.0.1 8082 && { echo "port 8082 busy: another stack is up, nothing started" >&2; exit 1; }; . scripts/gate-env.sh \|\| exit 1; export COMPOSE_PROFILES=stub; EDGE_CONF= OBS_DIR= scripts/stack-up.sh local && scripts/smoke.sh; rc=$?; scripts/stack-down.sh; exit $rc` |
 
    Numbers follow the series: G2 (contracts) arrives with v3. The rows run on the Mac and in the factory's gate container,
    because `scripts/gate-env.sh` pins the JDK and Docker socket only on macOS.

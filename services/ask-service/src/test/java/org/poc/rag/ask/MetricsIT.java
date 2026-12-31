@@ -14,7 +14,7 @@ import org.springframework.web.client.RestClient;
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureMetrics // Boot disables metrics export in tests by default
-@Import({TestcontainersConfiguration.class, StubEmbedderConfiguration.class})
+@Import({TestcontainersConfiguration.class, StubEmbedderConfiguration.class, StubModelConfiguration.class})
 class MetricsIT {
 
     @LocalServerPort
@@ -47,5 +47,20 @@ class MetricsIT {
             assertThat(body).containsPattern("rag_embed_seconds_count\\{[^}]*operation=\"" + operation + "\"[^}]*} [1-9]")
                     .containsPattern("rag_db_seconds_count\\{[^}]*operation=\"" + operation + "\"[^}]*} [1-9]");
         }
+    }
+
+    @Test
+    void should_measureWaitsApart_when_asking() {
+        final var api = new ApiClient(port);
+        api.put("metrics", "Title", "any question");
+        assertThat(api.ask("any question")).contains("event:done");
+
+        final var body = api.get("/actuator/prometheus").getBody();
+
+        for (final var timer : List.of("queue", "first_word", "answer")) {
+            assertThat(body).contains("rag_ask_" + timer + "_seconds_bucket");
+        }
+        assertThat(body).contains("rag_ask_passages_count").contains("rag_ask_tokens_per_second_count")
+                .containsPattern("rag_ask_questions_total\\{[^}]*outcome=\"answered\"[^}]*} [1-9]");
     }
 }

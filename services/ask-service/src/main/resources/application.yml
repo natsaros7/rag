@@ -10,6 +10,7 @@ spring:
       # strict_order: passages come back in true order and a large limit is filled
       connection-init-sql: set hnsw.iterative_scan = strict_order; set hnsw.ef_search = 100
       data-source-properties:
+        socketTimeout: 15 # seconds, for a database that is frozen and cannot cancel a statement itself
         logServerErrorDetail: false # a constraint error would quote the row, which is document text
   jdbc:
     template:
@@ -32,6 +33,13 @@ management:
         http.server.requests: true
         rag.embed: true
         rag.db: true
+        rag.ask.queue: true
+        rag.ask.first.word: true
+        rag.ask.answer: true
+      maximum-expected-value: # the default of 30 s is shorter than three answers in a row
+        rag.ask.queue: 2m
+        rag.ask.first.word: 2m
+        rag.ask.answer: 2m
     tags:
       application: ask-service
   endpoint:
@@ -49,3 +57,6 @@ logging:
 
 embedder:
   base-url: ${EMBEDDER_BASE_URL:http://localhost:8092}
+
+model:
+  base-url: ${MODEL_BASE_URL:http://localhost:8093}
