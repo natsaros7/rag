@@ -34,3 +34,6 @@ management:
 logging:
   pattern:
     level: "%5p [${spring.application.name},%X{traceId:-} %X{spanId:-}]"
+
+embedder:
+  base-url: ${EMBEDDER_BASE_URL:http://localhost:8092}
