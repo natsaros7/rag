@@ -15,9 +15,11 @@ versions=$(for svc in $(services); do
   echo "$(version_var "$svc")=$v@$digest"
 done)
 mkdir "$dir"
-cp "$ROOT/releases/compose.template.yml" "$dir/compose.yml"
+# a train always runs the real model; the stub's file is not copied
+awk '/^  # Takes the model.s place/ {skip=1} /^  edge:/ {skip=0} !skip' "$ROOT/releases/compose.template.yml" > "$dir/compose.yml"
+! grep -q stub "$dir/compose.yml" || fail "the stub model is still in $dir/compose.yml"
 cp "$ROOT/edge/nginx.conf" "$dir/nginx.conf"
 { echo "$versions"
-  printf 'STAGE=\nCOMPOSE_PROFILES=\nEDGE_CONF=./nginx.conf\nOBS_DIR=../../observability\n'
+  printf 'STAGE=\nCOMPOSE_PROFILES=model\nEDGE_CONF=./nginx.conf\nOBS_DIR=../../observability\n'
   grep -E '^[A-Z_]+_PORT=' "$ROOT/project.env"; } > "$dir/train.env"
 echo "$dir"

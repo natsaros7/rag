@@ -52,7 +52,7 @@ stateDiagram-v2
 
 | Where | What |
 |---|---|
-| `releases/compose.template.yml` | `model` (profile `model`): the llama.cpp image by digest, 4 CPUs, 3 GB, `-np 1 -c 4096 --cache-ram 0`, with a one-time download container like the embedder's. The file is Qwen3.5-2B Q4_K_M from `unsloth/Qwen3.5-2B-GGUF` at `f6d5376` (Apache 2.0, 1.28 GB). `stub-model` (profile `stub`): nginx with the network alias `model`. ask-service does not depend on either to start |
+| `releases/compose.template.yml` | `model` (profile `model`): the llama.cpp image by digest, 4 CPUs, 3 GB, `-np 1 -c 4096 --cache-ram 0`, with a one-time download container like the embedder's. The file is Qwen3.5-2B Q4_K_M from `unsloth/Qwen3.5-2B-GGUF` at `f6d5376` (Apache 2.0, 1.28 GB). `stub-model` (profile `stub`): nginx with the network alias `model`; `cut-train.sh` leaves it out of a train. ask-service does not depend on either to start |
 | `stub-model/nginx.conf` | Answers the chat path with a fixed event stream, sent slowly with `limit_rate` |
 | `scripts/stack-up.sh`, `scripts/cut-train.sh` | Refuse `model` together with `stub`, and a start with neither, so `COMPOSE_PROFILES=observability` alone cannot drop the model from a load run; `train.env` gets `COMPOSE_PROFILES=model`, and `stub-model/` is not part of a train |
 | `edge/nginx.conf` | A location for `/api/ask`: `proxy_buffering off`, `proxy_read_timeout 75s` |

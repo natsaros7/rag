@@ -6,7 +6,7 @@ Append-only record of every load run, newest last, written by `scripts/load.sh`.
 ## How to reproduce
 
 ```bash
-COMPOSE_PROFILES=observability scripts/stack-up.sh local   # or a train folder; macOS and Colima only
+COMPOSE_PROFILES=model,observability scripts/stack-up.sh local   # or a train folder; macOS and Colima only
 scripts/load.sh breakpoint                                 # or load | stress | spike | soak
 K6_SCALE=0.1 JOURNAL=/tmp/check.md scripts/load.sh stress  # short harness check, kept out of this journal
 ```

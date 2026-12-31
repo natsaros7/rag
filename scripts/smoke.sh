@@ -30,6 +30,28 @@ symbols=$(python3 -c 'print("#7%&" * 300)')
 chunks=$(curl -s --max-time 10 "$BASE/api/documents/smoke-symbols" | python3 -c 'import json, sys; print(json.load(sys.stdin)["chunks"])') || fail "GET smoke-symbols"
 [[ $chunks -gt 1 ]] || fail "smoke-symbols was not halved, so this check proves nothing (chunks: $chunks)"
 
+# the order of events and that nobody holds them back, never the wording: the answer comes from the stub or from a real model
+python3 - "$BASE" "${COMPOSE_PROFILES:-}" <<'PY' || fail "POST /api/ask"
+import json, sys, time, urllib.request
+base, profiles = sys.argv[1:]
+request = urllib.request.Request(base + "/api/ask", json.dumps({"question": "How many weeks of parental leave do new parents get?"}).encode(),
+                                 {"Content-Type": "application/json"})
+events, name = [], ""
+with urllib.request.urlopen(request, timeout=100) as response:
+    for line in response:
+        line = line.decode().rstrip("\n")
+        if line.startswith("event:"):
+            name = line[6:].strip()
+        elif line.startswith("data:"):
+            events.append((name, json.loads(line[5:]), time.monotonic()))
+names = [event[0] for event in events]
+assert names[0] == "sources" and names[-1] == "done" and set(names[1:-1]) == {"token"}, names
+assert events[0][1]["passages"], "no passage was relevant enough, so the model was not asked"
+assert "".join(event[1]["text"] for event in events[1:-1]).strip(), "the answer is empty"
+if "stub" in profiles.split(","):
+    assert events[-1][2] - events[0][2] >= 1, "all events came at once: something holds them back"
+PY
+
 cleanup
 [[ $(status "$BASE/api/documents/smoke-leave") == 404 ]] || fail "smoke-leave is still there after DELETE"
 

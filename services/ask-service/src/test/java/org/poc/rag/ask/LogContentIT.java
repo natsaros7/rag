@@ -3,8 +3,11 @@ package org.poc.rag.ask;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
+import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.poc.rag.ask.StubModel.Behaviour;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -13,7 +16,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import({TestcontainersConfiguration.class, StubEmbedderConfiguration.class})
+@Import({TestcontainersConfiguration.class, StubEmbedderConfiguration.class, StubModelConfiguration.class})
 @ExtendWith(OutputCaptureExtension.class)
 class LogContentIT {
 
@@ -23,6 +26,8 @@ class LogContentIT {
     private int port;
     @Autowired
     private StubEmbedder embedder;
+    @Autowired
+    private StubModel model;
 
     @Test
     void should_logNoContent_when_requestsSucceedOrFail(final CapturedOutput output) {
@@ -42,6 +47,15 @@ class LogContentIT {
         assertThat(api.put("log", MARKER, MARKER).getStatusCode().value()).isEqualTo(422);
         embedder.reset();
 
-        assertThat(output.getAll()).contains("the embedder did not answer").doesNotContain(MARKER);
+        api.put("log", MARKER, MARKER);
+        model.answer(Duration.ZERO, MARKER, " [1]");
+        assertThat(api.ask(MARKER)).contains("event:done").contains("\"grounded\":true");
+        for (final var behaviour : List.of(Behaviour.REFUSE, Behaviour.BREAK_OFF, Behaviour.REPORT_ERROR)) {
+            model.behave(behaviour);
+            assertThat(api.ask(MARKER)).doesNotContain("event:done");
+        }
+        model.reset();
+
+        assertThat(output.getAll()).contains("the embedder did not answer").contains("an answer failed").doesNotContain(MARKER);
     }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # macOS and Colima only. Usage: [K6_SCALE=0.1] [K6_CPUS=4] [TARGET_RPS=n] [NOTE=text] [COLIMA_PROFILE=factory] load.sh load|stress|breakpoint|spike|soak
 # Runs k6 against the stack that is already up (does not start or stop it), takes Grafana screenshots
-# and appends one entry to docs/load/README.md. Needs COMPOSE_PROFILES=observability up for evidence.
+# and appends one entry to docs/load/README.md. Needs COMPOSE_PROFILES=model,observability up for evidence.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 TEST=${1:?usage: load.sh load|stress|breakpoint|spike|soak}
@@ -23,7 +23,7 @@ NOTE=${NOTE:-}
 mkdir -p "$RESULTS" "$IMG"
 
 compose() { docker compose -p "$PROJECT" "$@"; }
-compose ps -q edge | grep -q . || { echo "stack is not up: run scripts/stack-up.sh local first" >&2; exit 1; }
+compose ps -q edge | grep -q . || { echo "stack is not up: run COMPOSE_PROFILES=model,observability scripts/stack-up.sh local first" >&2; exit 1; }
 # another container on the VM would skew this run, and this run would skew it
 OTHERS=$(docker ps --format '{{.Names}}' | grep -v "^$PROJECT-" | tr '\n' ' ' || true)
 [[ -z $OTHERS ]] || fail "other containers are running on the VM: $OTHERS"

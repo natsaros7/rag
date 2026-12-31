@@ -143,8 +143,9 @@ sequenceDiagram
     else passages found
         A->>A: take a model slot, or 503 + Retry-After when the queue is full
         A->>D: audit: who asked, what is shown (v4)
-        A-->>U: event sources
         A->>M: rules + numbered passages + question
+        M-->>A: accepted, or 503 to the employee
+        A-->>U: event sources
         loop until done
             M-->>A: token
             A-->>U: event token

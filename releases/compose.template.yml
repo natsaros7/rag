@@ -26,6 +26,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${PG_USER:-ask_service}
       SPRING_DATASOURCE_PASSWORD: ${PG_PASSWORD:-ask_service}
       EMBEDDER_BASE_URL: http://embedder:8080
+      MODEL_BASE_URL: http://model:8080
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
     mem_limit: 512m
     cpus: 1.0
@@ -42,7 +43,7 @@ services:
     restart: unless-stopped
 
   # Runs once: puts the model file into the volume, under its checksum, so that trains with different files can share the volume.
-  embedder-model:
+  embedder-model: &download
     image: &llama ghcr.io/ggml-org/llama.cpp@sha256:78a923e719db95803ffc5d1ab7f2c34e75eaebf12aad0d22e4eeb2ecc6d1c97c
     environment:
       MODEL_SHA256: &embedding-model ec38e8da142596baa913124ae50550de284b6916bf59577ef2f0cb9660c2f514
@@ -54,7 +55,7 @@ services:
         ok() { echo "$$MODEL_SHA256  $$1" | sha256sum -c - >/dev/null 2>&1; }
         ok "$$file" && exit 0
         for try in 1 2; do
-          curl -fsSL --retry 3 --connect-timeout 10 --max-time 600 -o "$$file.part" "$$MODEL_URL" && ok "$$file.part" && mv "$$file.part" "$$file" && exit 0
+          curl -fsSL --retry 3 --connect-timeout 10 --speed-limit 10000 --speed-time 60 -o "$$file.part" "$$MODEL_URL" && ok "$$file.part" && mv "$$file.part" "$$file" && exit 0
         done
         rm -f "$$file.part"
         echo "no file with SHA-256 $$MODEL_SHA256 at $$MODEL_URL" >&2
@@ -62,7 +63,7 @@ services:
     volumes:
       - models:/models
     mem_limit: 128m
-    cpus: 0.5
+    cpus: 1.0
 
   # A text over 512 tokens gets a 400: -ub is the longest text it reads, and the model cannot read more.
   embedder:
@@ -83,6 +84,48 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    restart: unless-stopped
+
+  answer-model:
+    <<: *download
+    profiles: [model]
+    environment:
+      MODEL_SHA256: &answer-model aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223
+      MODEL_URL: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf
+
+  # One question at a time: a second one at once would nearly double the wait. The prompt cache grows with every question, past the memory limit.
+  model:
+    profiles: [model]
+    image: *llama
+    entrypoint: ["/bin/sh", "-c", 'exec /app/llama-server -m "/models/$$MODEL_SHA256" --host 0.0.0.0 --port 8080 -t 4 -c 4096 -np 1 --cache-ram 0 --no-webui']
+    environment:
+      MODEL_SHA256: *answer-model
+    volumes:
+      - models:/models:ro
+    mem_limit: 3g
+    cpus: 4.0
+    depends_on:
+      answer-model:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+    restart: unless-stopped
+
+  # Takes the model's place in the gates: the same address, a fixed answer. Not part of a train.
+  stub-model:
+    profiles: [stub]
+    image: nginx:1.31.11-alpine-slim
+    networks:
+      default:
+        aliases: [model]
+    volumes:
+      - ../stub-model/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    mem_limit: 64m
+    cpus: 0.5
     restart: unless-stopped
 
   edge:

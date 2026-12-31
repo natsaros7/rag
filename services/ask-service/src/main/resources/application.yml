@@ -33,6 +33,13 @@ management:
         http.server.requests: true
         rag.embed: true
         rag.db: true
+        rag.ask.queue: true
+        rag.ask.first.word: true
+        rag.ask.answer: true
+      maximum-expected-value: # the default of 30 s is shorter than three answers in a row
+        rag.ask.queue: 2m
+        rag.ask.first.word: 2m
+        rag.ask.answer: 2m
     tags:
       application: ask-service
   endpoint:

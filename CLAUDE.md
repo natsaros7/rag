@@ -13,8 +13,8 @@ Repo name, ports and the load limit are set in `project.env`; the image name in 
 |---|---|---|
 | Document slice tests | `python3 -m unittest discover -s eval` | current |
 | Build, unit and integration tests, ArchUnit, coverage | `. scripts/gate-env.sh && TZ=UTC ./mvnw -B -ntp clean verify` | current |
-| Stack smoke | `. scripts/gate-env.sh && scripts/stack-up.sh local && scripts/smoke.sh; rc=$?; scripts/stack-down.sh; (exit $rc)` | current |
-| Observability | `. scripts/gate-env.sh && COMPOSE_PROFILES=observability scripts/stack-up.sh local && scripts/obs-check.sh; rc=$?; scripts/stack-down.sh; (exit $rc)` | current |
+| Stack smoke | `. scripts/gate-env.sh && export COMPOSE_PROFILES=stub && scripts/stack-up.sh local && scripts/smoke.sh; rc=$?; scripts/stack-down.sh; (exit $rc)` | current |
+| Observability | `. scripts/gate-env.sh && COMPOSE_PROFILES=stub,observability scripts/stack-up.sh local && scripts/obs-check.sh; rc=$?; scripts/stack-down.sh; (exit $rc)` | current |
 | Contracts | `buf lint` and `buf breaking` | arrives with v3 |
 
 ## Document slice
