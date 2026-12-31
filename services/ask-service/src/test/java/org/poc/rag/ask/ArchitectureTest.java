@@ -1,92 +1,100 @@
 package org.poc.rag.ask;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption.DoNotIncludeTests;
 import com.tngtech.archunit.junit.AnalyzeClasses;
-import com.tngtech.archunit.junit.ArchIgnore;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
-import java.lang.reflect.Field;
-import java.util.Arrays;
+import java.net.URLConnection;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-@AnalyzeClasses(packages = "org.poc.rag.ask", importOptions = DoNotIncludeTests.class)
+@AnalyzeClasses(packages = ArchitectureTest.BASE, importOptions = DoNotIncludeTests.class)
 class ArchitectureTest {
 
-    // A rule that matches no class fails (archunit.properties), so these wait for the first domain class.
-    // should_haveNoIgnoredRules_when_domainExists then fails until every @ArchIgnore here is deleted.
-    private static final String NO_CODE_YET = "the skeleton has no domain, application or adapter class";
+    static final String BASE = "org.poc.rag.ask";
+
+    private static final JavaClasses CODE =
+            new ClassFileImporter(List.of(new DoNotIncludeTests())).importPackages(BASE);
 
     @ArchTest
-    @ArchIgnore(reason = NO_CODE_YET)
-    static final ArchRule domain_shouldNotDependOnFrameworks = noClasses().that()
+    static final ArchRule domain_shouldNotDependOnFrameworks = fromFirstClassIn("..domain..",
+            noClasses().that()
             .resideInAPackage("..domain..").should().dependOnClassesThat()
             .resideInAnyPackage("org.springframework..", "jakarta.persistence..",
-                    "org.apache.kafka..", "java.sql..");
+                    "org.apache.kafka..", "java.sql.."));
 
     @ArchTest
-    @ArchIgnore(reason = NO_CODE_YET)
-    static final ArchRule application_shouldNotDependOnAdapters = noClasses().that()
+    static final ArchRule application_shouldNotDependOnAdapters = fromFirstClassIn("..application..",
+            noClasses().that()
             .resideInAPackage("..application..").should().dependOnClassesThat()
-            .resideInAPackage("..adapter..");
+            .resideInAPackage("..adapter.."));
 
     @ArchTest
-    @ArchIgnore(reason = NO_CODE_YET)
-    static final ArchRule adapters_shouldNotDependOnEachOther = slices()
-            .matching("..adapter.(*)..").should().notDependOnEachOther();
+    static final ArchRule adapters_shouldNotDependOnEachOther = fromFirstClassIn("..adapter..",
+            slices()
+            .matching("..adapter.(*)..").should().notDependOnEachOther());
 
     @ArchTest
-    @ArchIgnore(reason = NO_CODE_YET)
-    static final ArchRule domainAndApplication_shouldNotDependOnRedis = noClasses().that()
-            .resideInAnyPackage("..domain..", "..application..").should().dependOnClassesThat()
-            .resideInAnyPackage("org.springframework.data.redis..", "io.lettuce..");
+    static final ArchRule onlyOutAdapters_shouldUseHttpClients = noClasses().that()
+            .resideOutsideOfPackages("..adapter.out..", "..config..").should().dependOnClassesThat()
+            .resideInAnyPackage("java.net.http..", "org.springframework.web.client..", "org.springframework.http.client..")
+            .orShould().dependOnClassesThat().areAssignableTo(URLConnection.class);
 
     @ArchTest
-    @ArchIgnore(reason = NO_CODE_YET)
-    static final ArchRule outAdapters_shouldNotDependOnEachOther = slices()
-            .matching("..adapter.out.(*)..").should().notDependOnEachOther();
+    static final ArchRule onlyPostgresAdapter_shouldUseJdbc = noClasses().that()
+            .resideOutsideOfPackage("..adapter.out.postgres..").should().dependOnClassesThat()
+            .resideInAnyPackage("org.springframework.jdbc..", "java.sql..", "javax.sql..");
 
     @ArchTest
-    @ArchIgnore(reason = NO_CODE_YET)
+    static final ArchRule outAdapters_shouldNotDependOnEachOther = fromFirstClassIn("..adapter.out..",
+            slices()
+            .matching("..adapter.out.(*)..").should().notDependOnEachOther());
+
+    @ArchTest
     static final ArchRule noFieldInjection = fields().should()
-            .notBeAnnotatedWith(Autowired.class);
+            .notBeAnnotatedWith(Autowired.class)
+            .allowEmptyShould(true); // code without fields breaks nothing
 
     @ArchTest
     static final ArchRule noSystemOut = NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 
     @ArchTest
-    @ArchIgnore(reason = NO_CODE_YET)
-    static final ArchRule noPackageCycles = slices()
-            .matching("org.poc.rag.ask.(*)..").should().beFreeOfCycles();
+    static final ArchRule noPackageCycles = fromFirstClassIn("..domain..",
+            slices()
+            .matching("org.poc.rag.ask.(*)..").should().beFreeOfCycles());
 
     @Test
-    void should_failRule_when_ruleMatchesNoClasses() {
-        final var classes = new ClassFileImporter().importPackages("org.poc.rag.ask");
-        final var vacuous = noClasses().that().resideInAPackage("..doesnotexist..")
-                .should().accessClassesThat().resideInAPackage("..");
-
-        assertThatThrownBy(() -> vacuous.check(classes)).isInstanceOf(AssertionError.class);
+    void should_failOnNoMatch_when_ruleHasNoOverride() {
+        assertThatThrownBy(() -> matchesNothing().check(CODE)).isInstanceOf(AssertionError.class);
     }
 
     @Test
-    void should_haveNoIgnoredRules_when_domainExists() {
-        final var domainExists = new ClassFileImporter(List.of(new DoNotIncludeTests()))
-                .importPackages("org.poc.rag.ask").stream()
-                .anyMatch(c -> c.getPackageName().contains(".domain"));
-        final var ignored = Arrays.stream(ArchitectureTest.class.getDeclaredFields())
-                .filter(f -> f.isAnnotationPresent(ArchIgnore.class)).map(Field::getName).toList();
+    void should_failOnNoMatch_when_packageHasClasses() {
+        assertThatThrownBy(() -> fromFirstClassIn(BASE, matchesNothing()).check(CODE)).isInstanceOf(AssertionError.class);
+    }
 
-        if (domainExists) {
-            assertThat(ignored).isEmpty();
-        }
+    @Test
+    void should_passOnNoMatch_when_packageIsEmpty() {
+        assertThatCode(() -> fromFirstClassIn("..doesnotexist..", matchesNothing()).check(CODE)).doesNotThrowAnyException();
+    }
+
+    private static ArchRule matchesNothing() {
+        return noClasses().that().resideInAPackage("..doesnotexist..").should().accessClassesThat().resideInAPackage("..");
+    }
+
+    /** A rule that matches no class fails (archunit.properties). This lifts that only while its package has no class yet. */
+    private static ArchRule fromFirstClassIn(final String packageIdentifier, final ArchRule rule) {
+        return rule.allowEmptyShould(CODE.stream().noneMatch(resideInAPackage(packageIdentifier)));
     }
 }
