@@ -3,7 +3,7 @@ services:
   postgres:
     # a new major starts an empty cluster in <major>/docker; the old data stays on the volume unused
     # (pg_upgrade to keep it, or `docker volume rm rag_pgdata`)
-    image: postgres:19.0
+    image: pgvector/pgvector:1.0.0-pg19
     environment:
       POSTGRES_DB: ask_service
       POSTGRES_USER: ${PG_USER:-ask_service}
@@ -25,6 +25,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ask_service
       SPRING_DATASOURCE_USERNAME: ${PG_USER:-ask_service}
       SPRING_DATASOURCE_PASSWORD: ${PG_PASSWORD:-ask_service}
+      EMBEDDER_BASE_URL: http://embedder:8080
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
     mem_limit: 512m
     cpus: 1.0
@@ -35,6 +36,50 @@ services:
       # the JRE image ships no curl/wget: plain HTTP over bash /dev/tcp
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
       interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # Runs once: puts the model file into the volume, under its checksum, so that trains with different files can share the volume.
+  embedder-model:
+    image: &llama ghcr.io/ggml-org/llama.cpp@sha256:78a923e719db95803ffc5d1ab7f2c34e75eaebf12aad0d22e4eeb2ecc6d1c97c
+    environment:
+      MODEL_SHA256: &embedding-model ec38e8da142596baa913124ae50550de284b6916bf59577ef2f0cb9660c2f514
+      MODEL_URL: https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/d32f8c040ea3b516330eeb75b72bcc2d3a780ab7/bge-small-en-v1.5-q8_0.gguf
+    entrypoint: ["/bin/sh", "-uc"]
+    command:
+      - |
+        file=/models/$$MODEL_SHA256
+        ok() { echo "$$MODEL_SHA256  $$1" | sha256sum -c - >/dev/null 2>&1; }
+        ok "$$file" && exit 0
+        for try in 1 2; do
+          curl -fsSL --retry 3 --connect-timeout 10 --max-time 600 -o "$$file.part" "$$MODEL_URL" && ok "$$file.part" && mv "$$file.part" "$$file" && exit 0
+        done
+        rm -f "$$file.part"
+        echo "no file with SHA-256 $$MODEL_SHA256 at $$MODEL_URL" >&2
+        exit 1
+    volumes:
+      - models:/models
+    mem_limit: 128m
+    cpus: 0.5
+
+  # A text over 512 tokens gets a 400: -ub is the longest text it reads, and the model cannot read more.
+  embedder:
+    image: *llama
+    entrypoint: ["/bin/sh", "-c", 'exec /app/llama-server -m "/models/$$MODEL_SHA256" --embedding --host 0.0.0.0 --port 8080 -t 2 -c 2048 -b 512 -ub 512 -np 4 --no-webui']
+    environment:
+      MODEL_SHA256: *embedding-model
+    volumes:
+      - models:/models:ro
+    mem_limit: 512m
+    cpus: 2.0
+    depends_on:
+      embedder-model:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
       timeout: 5s
       retries: 10
       start_period: 30s
@@ -138,4 +183,5 @@ services:
 
 volumes:
   pgdata:
+  models:
   promdata:

@@ -25,6 +25,7 @@ Base package `org.poc.rag.ask`.
 | `adapter/out/postgres/` | `JdbcClient`; the only package that names the tables. `replace` upserts the document row first, so its row lock orders two writers, then deletes and inserts chunks [REQ-SRCH-02] |
 | `adapter/in/web/` | Controllers and ProblemDetail mapping; a question the embedder refuses for length is 400. The PUT record has a `groups` component; any value but null is 400, and null means no groups. Other unknown fields are ignored, as Spring Boot does by default, which the answers of the model servers need too [REQ-SRCH-05] |
 | `config/` | `@ConfigurationProperties`: base URL, timeouts and the 50 s limit of a PUT, all short in tests. Tests set values with `@DynamicPropertySource`, next to the test that needs them |
+| Failure limits | "200 KB" is 200,000 bytes, the limit the slice was built with |
 | Metrics | Timers `rag.embed` and `rag.db`, which Prometheus shows as `rag_embed_seconds` and `rag_db_seconds`, tagged `operation=search` or `store` [REQ-SRCH-14] |
 
 Schema, `V1__documents.sql`:
@@ -65,7 +66,7 @@ sequenceDiagram
 | `releases/compose.template.yml` | Postgres image becomes `pgvector/pgvector:1.0.0-pg19`, same Postgres major. New `embedder`: 2 CPUs, 512 MB, no published port, health check on `/health`, the image and arguments of `docs/eval/2026-12-30-model-fit.md`: `--embedding -t 2 -c 2048 -b 512 -ub 512 -np 4` |
 | `embedder-model`, in the same file | Runs once before `embedder`: downloads to a temporary name into the volume `models`, checks the SHA-256, then renames it to its checksum. A file that fails the check is fetched again once. Tried on 2026-12-30: `docker compose up --wait` accepts a run-once container that ended with 0, also on a second start, and fails on 1. The file is `bge-small-en-v1.5-q8_0.gguf` from `CompendiumLabs/bge-small-en-v1.5-gguf` at `d32f8c0` (MIT, 37 MB) |
 | `edge/nginx.conf` | A comment only: nginx's default limit of 1 MB leaves room for 200 KB of text, and its own 413 is an HTML page |
-| `eval/load.py` | Standard library only. Reads `documents.jsonl.gz` or the `small.json` selection, a few workers, skips documents already stored |
+| `eval/load.py` | Standard library only. Reads `documents.jsonl.gz`, or only what `small.json` lists, with a few workers, and skips documents already stored. One of the 10,000 documents holds NUL characters, which the service refuses; the loader sends U+FFFD instead |
 
 ## Trade-offs
 

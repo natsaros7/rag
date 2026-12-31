@@ -2,9 +2,9 @@
 
 Grounded on `f7141d4`, 2026-12-30.
 
-## 1. A request through the edge (skeleton)
+## 1. A request through the edge
 
-v1 adds the question flow of the design. Evidence: `edge/nginx.conf:19-30`, `scripts/smoke.sh:9-16`.
+How storing and searching go on from there: `.specs/features/v1-search/design.md`. Evidence: `edge/nginx.conf:20-31`, `scripts/smoke.sh:9-40`.
 
 ```mermaid
 sequenceDiagram
@@ -16,8 +16,8 @@ sequenceDiagram
     E-->>C: 404 (not proxied)
   else any other path
     E->>L: proxy (keepalive)
-    L-->>E: 404 ProblemDetail (no use case yet)
-    E-->>C: 404
+    L-->>E: the answer, or a ProblemDetail
+    E-->>C: the same
   end
 ```
 
@@ -51,5 +51,5 @@ Resolved rows stay, marked **RESOLVED YYYY-MM-DD**.
 
 | # | Sev | Drift | Ground truth | Source to fix | Logged |
 |---|---|---|---|---|---|
-| D1 | 🟡 | Hazard: a train pins the service images by digest, but its nginx and Postgres are mutable tags, so an old stage is not fully frozen | `releases/compose.template.yml:6`, `releases/compose.template.yml:44`, `scripts/cut-train.sh` | Pin both by digest when the first train is cut, or accept it in ADR 0001 | 2026-12-30 |
-| D2 | 🟡 | Hazard: the smoke test reads no stage, so a later version of it can fail an older train | `scripts/smoke.sh:1-17`, `scripts/stack-up.sh` | The v2 stage spec | 2026-12-30 |
+| D1 | 🟡 | Hazard: a train pins the service images by digest, but its nginx and Postgres are mutable tags, so an old stage is not fully frozen | `releases/compose.template.yml:6`, `releases/compose.template.yml:89`, `scripts/cut-train.sh` | Pin both by digest when the first train is cut, or accept it in ADR 0001 | 2026-12-30 |
+| D2 | 🟡 | Hazard: the smoke test reads no stage, so a later version of it can fail an older train | `scripts/smoke.sh:1-41`, `scripts/stack-up.sh` | The v2 stage spec | 2026-12-30 |

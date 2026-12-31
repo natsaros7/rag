@@ -4,7 +4,7 @@ A system-design lab: an assistant that answers questions from a company's docume
 including the language model. Each stage is a release train with a load-test and a question-set result next to it, and records what broke first and why.
 It follows [url-shortener](https://github.com/natsaros7/url-shortener), the first system in the series.
 
-**Status:** the skeleton. The service starts and reports health, and has no use case yet.
+**Status:** stage v1 is being built. Documents can be stored and searched by meaning; answers from the language model come next.
 
 ## Architecture
 
@@ -12,7 +12,8 @@ It follows [url-shortener](https://github.com/natsaros7/url-shortener), the firs
 flowchart LR
     client([client]) -->|":8082"| edge["edge (nginx)"]
     edge --> ask["ask-service<br/>(Spring Boot)"]
-    ask --> pg[("Postgres")]
+    ask --> pg[("Postgres<br/>+ pgvector")]
+    ask --> emb["embedder<br/>(llama.cpp, bge-small)"]
     subgraph obs["profile: observability"]
         prom[Prometheus] --> graf[Grafana]
         pgexp["postgres-exporter"]
@@ -31,7 +32,7 @@ flowchart LR
 
 | Stage | Theme | Result |
 |---|---|---|
-| v1 | Vector search, with a local model | planned |
+| v1 | Vector search, with a local model | search works, answers and measurements to come |
 | v2 | Keyword plus vector search | planned |
 | v3 | Event-driven ingestion, over Kafka | planned |
 | v4 | Access rules and personal data | planned |
@@ -50,6 +51,21 @@ Needs Docker. `local` builds the service from the working tree.
 scripts/stack-up.sh local
 scripts/smoke.sh
 scripts/stack-down.sh        # volumes are kept
+```
+
+The first start downloads the embedding model (37 MB). Store a document and find it by meaning:
+
+```bash
+curl -X PUT localhost:8082/api/documents/leave -H 'Content-Type: application/json' \
+  -d '{"title": "Parental leave", "text": "New parents get sixteen weeks off with full pay.", "source": "handbook"}'
+curl localhost:8082/api/search -H 'Content-Type: application/json' -d '{"question": "How long can I stay home after my baby is born?"}'
+```
+
+To load the 10,000 documents, download `documents.jsonl.gz` from [Document slice 1](https://github.com/natsaros7/rag/releases/tag/rag-slice-1).
+You can stop the script and start it again; it skips what is stored.
+
+```bash
+python3 eval/load.py documents.jsonl.gz
 ```
 
 With `COMPOSE_PROFILES=observability` set, `stack-up.sh` also starts Grafana on http://localhost:3002. Ports are in [`project.env`](project.env).
@@ -75,7 +91,7 @@ scripts/                 stack, smoke, load and release scripts
 docs/adr/                architecture decisions
 docs/load/               load journal and its validity rules
 docs/eval/               model measurements
-eval/                    builds the document set and its questions
+eval/                    builds and loads the document set and its questions
 .specs/                  requirements and specs per stage, start at its README
 ```
 

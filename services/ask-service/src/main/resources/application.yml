@@ -4,6 +4,16 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  datasource:
+    hikari:
+      connection-timeout: 3000 # ms, Hikari reads no units
+      # strict_order: passages come back in true order and a large limit is filled
+      connection-init-sql: set hnsw.iterative_scan = strict_order; set hnsw.ef_search = 100
+      data-source-properties:
+        logServerErrorDetail: false # a constraint error would quote the row, which is document text
+  jdbc:
+    template:
+      query-timeout: 5s
 
 server:
   shutdown: graceful
@@ -20,6 +30,8 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+        rag.embed: true
+        rag.db: true
     tags:
       application: ask-service
   endpoint:
@@ -34,3 +46,6 @@ management:
 logging:
   pattern:
     level: "%5p [${spring.application.name},%X{traceId:-} %X{spanId:-}]"
+
+embedder:
+  base-url: ${EMBEDDER_BASE_URL:http://localhost:8092}

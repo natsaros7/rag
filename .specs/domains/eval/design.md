@@ -12,6 +12,8 @@ Python 3 standard library for the choices, `pyarrow` (pinned in the script's hea
 `eval/build_slice.py` checks the two source files by SHA-256, chooses documents and questions by hashing their ids, and writes the slice.
 The same inputs give the same files. Nothing in the running system calls it.
 
+`eval/load.py` sends a slice through the edge. It skips stored documents, tries again while the service is unavailable, and stops with an error at a refused one.
+
 ## Public interface
 
 - **Release `rag-slice-1`** on GitHub: `documents.jsonl.gz`, `questions.json`, `small.json`, `near-duplicates.json`, `README.md` with the licence.
