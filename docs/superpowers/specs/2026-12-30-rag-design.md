@@ -183,7 +183,7 @@ flowchart LR
 - **`Question`:** 3 to 1,000 characters after trimming. **`DocumentId`**, **`DocumentVersion`** and **`AccessGroups`**
   (never empty) validate at construction.
 - **Chunk:** 150 to 350 tokens, so two to four fit the prompt budget, cut at paragraph or sentence ends, and prefixed with the document title.
-  Stage 1 picks the size on the tuning half of the question set. The embedding model reads at most 512 tokens, so a longer chunk would be cut off without an error.
+  Stage 1 picks the size on the tuning half of the question set. The embedding model reads at most 512 tokens, and the server refuses a longer text, so such a chunk is halved.
 - **Prompt budget:** rules, passages and question together stay within about 800 tokens, because reading them is most of the wait for the first
   word. Smaller chunks mean more of them fit. Which mix finds the right document most often is measured, not assumed.
 - **Relevance floor:** when the best passage is below it, the answer is "not in the documents" and the model is not called.
@@ -215,7 +215,7 @@ From v4 every path needs a signed token. Document paths need the `publisher` rol
 | Tried and dropped | Granite 4.2 3B, 4-bit, thinking off | Apache 2.0 | 2.24 GB | Reads at less than half of Qwen's speed, and leaves no room for its model file in 3 GB |
 | Embeddings | bge-small-en-v1.5, 384 dimensions | MIT | 37 MB (8-bit) | English only, fast on CPU, about 1.5 KB per vector |
 
-A script downloads model files at a pinned revision and checks their SHA-256. They are never committed or baked into an image.
+The stack downloads each model file once, at a pinned revision into a volume, and checks its SHA-256. They are never committed or baked into an image.
 
 **Documents and questions:** a slice of [EnterpriseRAG-Bench](https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench)
 (MIT), a synthetic company with 500 questions, reference documents, and questions whose answer is missing on purpose. The full
@@ -243,8 +243,8 @@ CPU limits stay the same in every stage. With observability and k6 they add up t
 The shortener's hexagonal layout: `domain`, `application` with ports in and out, `adapter/in`, `adapter/out`, `config`.
 
 - Out-ports in ask-service: `PassageIndex`, `Embedder`, `AnswerModel`, and later `AnswerCache` and `AuditLog`.
-- Spring AI 2.1 is used only inside the `Embedder` and `AnswerModel` adapters, as a client for llama.cpp's OpenAI-compatible API.
-  Its vector-store and advisor features stay out, because retrieval, filtering and ranking are what this POC exists to show.
+- The `Embedder` and `AnswerModel` adapters call llama.cpp's OpenAI-compatible API with Spring's `RestClient`, not with Spring AI (ADR 0005).
+  Retrieval, filtering and ranking are written here, because retrieval, filtering and ranking are what this POC exists to show.
 - SQL goes through `JdbcClient`. No database transaction or connection is held while the model is writing.
 
 ## 6. Stages (release trains)
@@ -376,7 +376,7 @@ its "empty rule fails" probe, 85% line coverage per module, and no check that ca
 G1 and G3 use a stub model server that streams fixed text, so they are quick and repeatable. The train job in CI runs the smoke test
 once with the real model before it proposes a train.
 
-Extra ArchUnit rules: `domain` and `application` import nothing from Spring AI, and only the search adapter reads the chunk table.
+Extra ArchUnit rules: `domain` and `application` import no HTTP client, and only the search adapter reads the chunk table.
 
 ## 10. Repository, releases and operations
 
@@ -404,7 +404,7 @@ rag/
 
 | Stage | Records |
 |---|---|
-| v1 | Monorepo with release trains · Local model in a container on CPU · Postgres for vectors and text · Spring AI as model client only · The question set as release gate |
+| v1 | Monorepo with release trains · Local model in a container on CPU · Postgres for vectors and text · Spring's HTTP client for the model servers · The question set as release gate |
 | v2 | Rank fusion with Postgres full-text search |
 | v3 | Embedding in ingest-service, whole-document versioned events |
 | v4 | Access filter inside the search, restricted table · Personal data removed before the index |

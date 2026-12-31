@@ -3,14 +3,14 @@
 ## ▶ Resume here
 
 - **Goal:** store documents and find passages by meaning, through the edge, with the real embedding model.
-- **Before task 1:** the skeleton and the Specter setup are on main, and the maintainer has approved this spec with Q1.
+- **Before task 1:** the skeleton and the Specter setup are on main, and the maintainer has approved this spec with Q1 (2026-12-31).
 - **Gates:** S1, E1, G1, G3 of `.specs/steering/spec-rules.md` §7.
 
 "Critical" marks a task whose pull request needs a human review.
 
 Deploy impact: the stack gets a new container and a model file to download; the Postgres image changes.
 
-- [ ] 1 **Decision and design text.** By hand, outside the factory (guarded paths): ADR 0005 after Q1, the design's §5.4, §5.6 and §5.7. Gate: S1, G1 · after: none — [REQ-SRCH-09]
+- [x] 1 **Decision and design text.** By hand, outside the factory (guarded paths): ADR 0005 after Q1, the design's §5.4, §5.6 and §5.7. Done with this spec. Gate: S1, G1 · after: none — [REQ-SRCH-09]
 - [ ] 2 **Models and compose.** By hand: the stack must start on the Mac first. The pgvector image, `embedder`, `embedder-model`, the image in `TestcontainersConfiguration`. Gate: S1, G1, G3 · after: 1 — [REQ-SRCH-11]
 - [ ] 3 **Domain.** Ids, question, document, `Chunker` with property tests. Gate: S1, G1 · after: none — [REQ-SRCH-04] [REQ-SRCH-06]
 - [ ] 4 **Passage index.** Schema, `PassageIndex` adapter, replace, remove and search with their integration tests. Critical: migration. Gate: S1, G1 · after: 2, 3 — [REQ-SRCH-02] [REQ-SRCH-08]

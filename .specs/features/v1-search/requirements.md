@@ -1,6 +1,6 @@
 # v1-search Stage v1, part 1: documents in, passages out — Requirements
 
-Status: Proposed
+Status: In progress (approved 2026-12-31)
 
 Tracker: none. Branch `orch/v1-search/integration`. Size M.
 
@@ -29,7 +29,7 @@ As an employee, I want the passages that match my question by meaning, so that I
 |---|---|---|
 | [REQ-SRCH-01] | **A stored document is searchable at once.** `PUT /api/documents/{id}` with `{title, text, source}` answers 200 with the id and version after its chunks are committed | `DocumentApiIT#should_findPassage_when_documentWasPut`, checked through the `PassageIndex` port |
 | [REQ-SRCH-02] | **A new version replaces the old one whole.** A second PUT raises the version by one, and no chunk of the old text stays. A search running meanwhile sees either the old or the new document. Of two PUTs at once, the last to commit wins whole | `PassageIndexIT#should_leaveOnlyNewChunks_when_documentIsReplaced`, `#should_keepOldDocument_when_lastChunkFails`, `#should_keepOneWholeVersion_when_putConcurrently` |
-| [REQ-SRCH-03] | **Documents can be read and removed.** GET answers 200 with version, title, source and chunk count, or 404. DELETE answers 204 and removes the chunks, also when the document does not exist | `DocumentApiIT#should_notFindPassage_when_documentWasDeleted`, `#should_answer204_when_deletingUnknownDocument` |
+| [REQ-SRCH-03] | **Documents can be read and removed.** GET answers 200 with version, title, source and chunk count, or 404. DELETE answers 204 and removes the chunks, also when the document does not exist | `DocumentApiIT#should_notFindPassage_when_documentWasDeleted`, checked through the `PassageIndex` port, `#should_answer204_when_deletingUnknownDocument` |
 | [REQ-SRCH-04] | **Bad documents are refused before any work.** Text over 200 KB of UTF-8 is 413. A title of 0 or over 10,000 characters, an empty text, a source of 0 or over 100, or an id outside `[A-Za-z0-9_-]{1,100}` is 400 | `DocumentControllerTest`, one case each and both sides of the size limit; no call reaches the embedder |
 | [REQ-SRCH-05] | **Access groups are refused, not ignored.** A PUT with a `groups` field is 400 until v4 enforces it, because storing it quietly would publish a restricted document to everyone | `DocumentControllerTest#should_answer400_when_groupsAreSent` |
 | [REQ-SRCH-06] | **Chunks end at natural places.** At most 1,200 characters, cut at a paragraph, else a line, else a sentence, else the limit, never inside a surrogate pair. Joined again they give the original text. The first 120 characters of the title go in front of each for the embedding | `ChunkerTest`; jqwik over random text: no text lost, no chunk empty or over the limit, and the same for the halves of [REQ-SRCH-07] |
@@ -51,4 +51,4 @@ As an employee, I want the passages that match my question by meaning, so that I
 
 ## Open decisions
 
-- Q1 in `design.md`: Spring AI, or Spring's own HTTP client, for the two model calls. For the maintainer.
+- None. Q1 in `design.md` is decided: Spring's `RestClient`, ADR 0005.

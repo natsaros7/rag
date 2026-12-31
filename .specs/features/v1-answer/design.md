@@ -4,7 +4,7 @@ Risk: medium. A slot that is not given back stops all answers without an error, 
 Decided in `docs/adr/0003-local-model-in-a-cpu-container.md`.
 
 - **Touches:** `services/ask-service/` `edge/nginx.conf` `releases/compose.template.yml` `scripts/smoke.sh` `scripts/stack-up.sh` `scripts/cut-train.sh`
-  `stub-model/` `.github/workflows/ci.yml` `CLAUDE.md` `.specs/steering/spec-rules.md` `docs/superpowers/specs/2026-12-30-rag-design.md`
+  `scripts/load.sh` `README.md` `docs/load/README.md` `stub-model/` `.github/workflows/ci.yml` `CLAUDE.md` `.specs/steering/spec-rules.md` `docs/superpowers/specs/2026-12-30-rag-design.md`
 
 ## Approach
 

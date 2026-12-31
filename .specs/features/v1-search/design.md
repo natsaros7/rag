@@ -1,7 +1,7 @@
 # v1-search Stage v1, part 1: documents in, passages out — Design
 
-Risk: medium. It creates the schema every later stage builds on. Decided in `docs/adr/0003-local-model-in-a-cpu-container.md` and
-`docs/adr/0004-postgres-for-vectors-and-text.md`.
+Risk: medium. It creates the schema every later stage builds on. Decided in `docs/adr/0003-local-model-in-a-cpu-container.md`,
+`docs/adr/0004-postgres-for-vectors-and-text.md` and `docs/adr/0005-rest-client-for-the-model-servers.md`.
 
 - **Touches:** `services/ask-service/` `edge/nginx.conf` `releases/compose.template.yml` `scripts/smoke.sh` `eval/load.py` `eval/test_load.py`
   `docs/adr/` `docs/superpowers/specs/2026-12-30-rag-design.md`
@@ -93,6 +93,7 @@ brings two versions of a JSON schema library. It also adds the OpenAI SDK, OkHtt
 - a: Spring's own `RestClient` — two small adapters and a streaming reader of our own, no new dependency; Spring AI is not shown in this repo
 - b: Spring AI — a familiar name in the Java world and a ready streaming client; needs version overrides that must be kept up to date
 - recommended: a
+- decided: a 2026-12-31 maintainer (chat)
 
 ## Tests
 
@@ -107,5 +108,5 @@ Nothing is released yet, so there is no old data. Rollback is the previous commi
 ## Spec and doc impact
 
 - `.specs/domains/ask-service/`, `edge/`, `releases/`, `eval/` and `.specs/system/`: filled by the sync task.
-- `docs/superpowers/specs/2026-12-30-rag-design.md` §5.4: the embedder refuses a long chunk, it does not cut it. §5.6: model files live in a volume. §5.7 and ADR 0005 follow Q1.
+- `docs/superpowers/specs/2026-12-30-rag-design.md` §5.4: the embedder refuses a long chunk, it does not cut it. §5.6: model files live in a volume. §5.7, §9 and §11: `RestClient` instead of Spring AI. Done with task 1.
 - `README.md`: diagram, how to load documents and search.

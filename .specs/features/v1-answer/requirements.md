@@ -1,6 +1,6 @@
 # v1-answer Stage v1, part 2: a streamed answer with its sources — Requirements
 
-Status: Proposed
+Status: Proposed (approved 2026-12-31)
 
 Tracker: none. Branch `orch/v1-answer/integration`. Size M. Starts when `v1-search` is merged.
 
@@ -46,4 +46,4 @@ As an employee, I want a short answer with numbered sources, or a clear "not in 
 
 ## Open decisions
 
-- None beyond Q1 in `.specs/features/v1-search/design.md`, which this story follows.
+- None. Q1 in `.specs/features/v1-search/design.md` is decided and holds here too: `RestClient`, ADR 0005.

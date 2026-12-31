@@ -10,7 +10,7 @@
 
 Deploy impact: the stack gets a model container and a 1.3 GB download, both only with the profile `model`. CI's train job downloads the model too.
 
-- [ ] 1 **Containers, profiles and gate rows.** By hand, outside the factory (guarded paths): the real and the stub model, `stack-up.sh`, `cut-train.sh`, the profile in the gate rows and CI, the order of events in the design's §5.2. Gate: S1, G3, G4 by hand · after: none — [REQ-ANS-11]
+- [ ] 1 **Containers, profiles and gate rows.** By hand, outside the factory (guarded paths): the real and the stub model, `stack-up.sh`, `cut-train.sh`, the profile in the gate rows, CI and the commands in `README.md`, `docs/load/README.md` and `scripts/load.sh`, the order of events in the design's §5.2. Gate: S1, G3, G4 by hand · after: none — [REQ-ANS-11]
 - [ ] 2 **Prompt and citations.** `Prompt`, `Citations`, with property tests. Critical: document text enters the prompt. Gate: S1, G1 · after: none — [REQ-ANS-03] [REQ-ANS-04] [REQ-ANS-08]
 - [ ] 3 **Slot and queue.** `ModelSlot` with its property test. Critical: a lost permit stops all answers. Gate: S1, G1 · after: none — [REQ-ANS-05] [REQ-ANS-06]
 - [ ] 4 **Model client.** `AnswerModel` adapter with timeouts, closing, error mapping and its settings. Critical: settings. Gate: S1, G1 · after: none — [REQ-ANS-06] [REQ-ANS-07]
