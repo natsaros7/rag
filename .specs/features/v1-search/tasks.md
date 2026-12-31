@@ -12,7 +12,7 @@ Deploy impact: the stack gets a new container and a model file to download; the 
 
 - [x] 1 **Decision and design text.** By hand, outside the factory (guarded paths): ADR 0005 after Q1, the design's §5.4, §5.6 and §5.7. Done with this spec. Gate: S1, G1 · after: none — [REQ-SRCH-09]
 - [ ] 2 **Models and compose.** By hand: the stack must start on the Mac first. The pgvector image, `embedder`, `embedder-model`, the image in `TestcontainersConfiguration`. Gate: S1, G1, G3 · after: 1 — [REQ-SRCH-11]
-- [ ] 3 **Domain.** Ids, question, document, `Chunker` with property tests. Gate: S1, G1 · after: none — [REQ-SRCH-04] [REQ-SRCH-06]
+- [x] 3 **Domain.** Ids, question, document, `Chunker` with property tests. Gate: S1, G1 · after: none — [REQ-SRCH-04] [REQ-SRCH-06]
 - [ ] 4 **Passage index.** Schema, `PassageIndex` adapter, replace, remove and search with their integration tests. Critical: migration. Gate: S1, G1 · after: 2, 3 — [REQ-SRCH-02] [REQ-SRCH-08]
 - [ ] 5 **Embedder client.** `Embedder` adapter with timeouts, error mapping, its settings and the stub server for tests. Critical: settings. Gate: S1, G1 · after: 1, 3 — [REQ-SRCH-07] [REQ-SRCH-09]
 - [ ] 6 **Document API.** `StoreDocument`, PUT, GET, DELETE, validation, halving, no connection held while embedding, the 50 s limit. Critical: web layer. Gate: S1, G1 · after: 4, 5 — [REQ-SRCH-01] [REQ-SRCH-03] [REQ-SRCH-04] [REQ-SRCH-05] [REQ-SRCH-07] [REQ-SRCH-09] [REQ-SRCH-10]
