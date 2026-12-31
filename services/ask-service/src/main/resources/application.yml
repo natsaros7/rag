@@ -10,6 +10,7 @@ spring:
       # strict_order: passages come back in true order and a large limit is filled
       connection-init-sql: set hnsw.iterative_scan = strict_order; set hnsw.ef_search = 100
       data-source-properties:
+        socketTimeout: 15 # seconds, for a database that is frozen and cannot cancel a statement itself
         logServerErrorDetail: false # a constraint error would quote the row, which is document text
   jdbc:
     template:

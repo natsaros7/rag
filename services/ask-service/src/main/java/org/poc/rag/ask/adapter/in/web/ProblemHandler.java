@@ -7,11 +7,13 @@ import org.poc.rag.ask.domain.DocumentTooLargeException;
 import org.poc.rag.ask.domain.InvalidInputException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedRuntimeException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
-import org.springframework.transaction.TransactionException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -48,9 +50,11 @@ class ProblemHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "the embedding model is not available, try again later");
     }
 
-    @ExceptionHandler({TransientDataAccessException.class, DataAccessResourceFailureException.class, TransactionException.class})
-    ProblemDetail databaseUnavailable(final Exception e) {
-        LOG.warn("the database did not answer ({})", e.getClass().getSimpleName());
+    @ExceptionHandler({TransientDataAccessException.class, DataAccessResourceFailureException.class,
+            CannotCreateTransactionException.class, TransactionTimedOutException.class})
+    ProblemDetail databaseUnavailable(final NestedRuntimeException e) {
+        // the message says whether the pool is full or the connection refused; it holds no values, see logServerErrorDetail
+        LOG.warn("the database did not answer ({}: {})", e.getClass().getSimpleName(), e.getMostSpecificCause().getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "the database is not available, try again later");
     }
 }

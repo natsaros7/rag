@@ -26,7 +26,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Sequential scans are off in this context, so that the vector index answers and not a scan of the small test table. */
@@ -94,7 +96,8 @@ class PassageIndexIT {
         transactions.executeWithoutResult(status -> {
             jdbc.sql("select 1 from document where id = 'a' for update").query(Integer.class).single();
             final var put = CompletableFuture.supplyAsync(() -> index.replace(document("a", "New"), chunks("two")));
-            assertThat(put).failsWithin(Duration.ofSeconds(8));
+            assertThat(put).failsWithin(Duration.ofSeconds(8)).withThrowableThat().havingCause()
+                    .isInstanceOfAny(QueryTimeoutException.class, TransactionTimedOutException.class);
         });
         assertThat(index.find(new DocumentId("a")).orElseThrow().title()).isEqualTo("Old");
     }

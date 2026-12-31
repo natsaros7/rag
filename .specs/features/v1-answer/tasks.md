@@ -3,7 +3,7 @@
 ## ▶ Resume here
 
 - **Goal:** ask a question through the edge and get a streamed answer with checked sources, or a clear "not in the documents".
-- **Before task 1:** `v1-search` is merged.
+- **Before task 1:** `v1-search` is merged (2026-12-31).
 - **Gates:** S1, E1, G1, G3 of `.specs/steering/spec-rules.md` §7.
 
 "Critical" marks a task whose pull request needs a human review.
